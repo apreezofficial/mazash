@@ -24,7 +24,6 @@ Mazash's visual system is inspired by [**Accomplivo**](https://github.com/apreez
   - Modern-to-KJV normalization (matches spoken modern English like *"I can do all things through Christ who strengthens me"* against KJV text)
   - IDF-weighted candidate retrieval, phrase alignment, bigram overlap, and single-edit fuzzy tolerance for speech-to-text typos
 - **Full Offline Bible Reader (`Bible` tab)**: Browse all 66 books (Old & New Testament), jump to any chapter, read verse-by-verse, and search all 31,102 verses instantly.
-- **Built-in Test Calls & Spoken Audio Test**: Run 10 real-world recognition test calls right inside the app with pass/fail and latency metrics (ms), ping `bible-api.com`, or play spoken TTS audio (`AVSpeechSynthesizer`) to test live microphone capture.
 - **History & 7-Day Activity**: Tracks identified verses, daily streak, and 7-day discovery chart.
 - **Saved Library & Reflections**: Bookmark verses, customize card gradient themes, and attach dated personal notes.
 
@@ -46,7 +45,6 @@ mazash/
 │   │   │   └── SpeechRecognizer.swift
 │   │   ├── Views/
 │   │   │   ├── ListenView.swift
-│   │   │   ├── TestCallsSheet.swift
 │   │   │   ├── VerseMatchSheet.swift
 │   │   │   ├── BrowseView.swift (BibleView)
 │   │   │   ├── HistoryView.swift
@@ -74,7 +72,7 @@ mazash/
 ### iOS (Swift / SwiftUI)
 1. Open `ios/Mazash.xcodeproj` in Xcode (or regenerate with `cd ios && xcodegen generate`).
 2. Select an iOS Simulator or physical iPhone and press **Run (`Cmd + R`)**.
-3. Tap **Test Calls** on the Listen tab to benchmark all 31,102 verses in milliseconds, or tap the **Mazash orb** for live microphone listening.
+3. Tap the **Mazash orb** for live microphone listening, browse the full 66-book **Bible** tab, or use **Demo listen** / **Type phrase**.
 
 ### Android (Kotlin / Jetpack Compose)
 1. Open the `android/` folder in **Android Studio**.

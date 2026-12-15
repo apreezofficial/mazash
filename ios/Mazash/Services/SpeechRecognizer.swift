@@ -18,7 +18,6 @@ final class SpeechListeningController: ObservableObject {
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-    private let synthesizer = AVSpeechSynthesizer()
     private var demoTask: Task<Void, Never>?
 
     var autoStopOnMatch = true
@@ -108,21 +107,6 @@ final class SpeechListeningController: ObservableObject {
             errorMessage = "Couldn't start audio capture: \(error.localizedDescription)"
             stopListening()
         }
-    }
-
-    /// Speaks a verse aloud via AVSpeechSynthesizer so you can test Mazash's audio flow live.
-    func speakTestVerse(_ text: String) {
-        if synthesizer.isSpeaking {
-            synthesizer.stopSpeaking(at: .immediate)
-        }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
-        try? session.setActive(true)
-
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        utterance.rate = 0.48
-        synthesizer.speak(utterance)
     }
 
     /// Simulates a live spoken verse stream — ideal for quick testing anywhere.

@@ -8,7 +8,6 @@ struct ListenView: View {
     @StateObject private var listener = SpeechListeningController()
 
     @State private var showTypeSheet = false
-    @State private var showTestCalls = false
     @State private var manualQuery = ""
     @State private var activeMatch: VerseMatch?
     @State private var idlePulse = false
@@ -74,12 +73,12 @@ struct ListenView: View {
                         }
 
                         // Quick actions
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Button {
                                 manualQuery = ""
                                 showTypeSheet = true
                             } label: {
-                                Label("Type", systemImage: "text.magnifyingglass")
+                                Label("Type phrase", systemImage: "text.magnifyingglass")
                                     .font(.subheadline.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
@@ -94,25 +93,13 @@ struct ListenView: View {
                                     }
                                 }
                             } label: {
-                                Label("Demo", systemImage: "waveform.badge.mic")
+                                Label("Demo listen", systemImage: "waveform.badge.mic")
                                     .font(.subheadline.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
                                     .background(MazashTheme.accent.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
                                     .foregroundStyle(MazashTheme.accent)
                             }
-
-                            Button {
-                                showTestCalls = true
-                            } label: {
-                                Label("Test Calls", systemImage: "bolt.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(Color.orange.opacity(0.2), in: RoundedRectangle(cornerRadius: 14))
-                                    .foregroundStyle(.orange)
-                            }
-                            .buttonStyle(.plain)
                         }
                     }
                     .padding(20)
@@ -193,16 +180,6 @@ struct ListenView: View {
             }
             .background(MazashTheme.canvas)
             .navigationTitle("Mazash")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showTestCalls = true
-                    } label: {
-                        Image(systemName: "bolt.circle")
-                    }
-                    .accessibilityLabel("Run test calls")
-                }
-            }
             .onAppear {
                 withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                     idlePulse = true
@@ -229,15 +206,6 @@ struct ListenView: View {
                         presentMatch(first)
                     }
                 }
-            }
-            .sheet(isPresented: $showTestCalls) {
-                TestCallsSheet(
-                    listener: listener,
-                    onPickMatch: { match in
-                        showTestCalls = false
-                        presentMatch(match)
-                    }
-                )
             }
         }
     }
