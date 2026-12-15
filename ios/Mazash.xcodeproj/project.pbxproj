@@ -1,0 +1,486 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0DFD8EB0A221810325ECBFBB /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */; };
+		0F2582ACCB27E2F34234658B /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 742574E6D01C3F92C8FB3576 /* ListenView.swift */; };
+		3D1705C4E092892C0DE0DD24 /* VerseMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C99996C12C769C3B2DBAC8D /* VerseMatcher.swift */; };
+		3F9302556AF3183F799F002C /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D70C86D84E7E2A97059CB2B /* SavedView.swift */; };
+		6359A24C3067DCE09B215633 /* VerseCorpus.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2837F2E8E47105CE037880 /* VerseCorpus.swift */; };
+		844F4F348437E270B297A22F /* MazashTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E18999195E2043BD602F81C /* MazashTheme.swift */; };
+		850C8A69A47C7128AD113022 /* MazashApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A156280B03F875099D98164 /* MazashApp.swift */; };
+		A8F225D15EFE870BD7C0E11E /* VerseMatchSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3AA8128FBA3D6589896527 /* VerseMatchSheet.swift */; };
+		AA538BBCA81570543E746488 /* VerseMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A97BC520135EA548FF935D /* VerseMatcherTests.swift */; };
+		AB1485B51798E00A44AACDAE /* VerseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C23BA863C24B83EC23E56FE /* VerseDetailView.swift */; };
+		B36678362F91F9FABADA4C04 /* verses.json in Resources */ = {isa = PBXBuildFile; fileRef = C5721A5205CB93DB2B493E31 /* verses.json */; };
+		B735DFDEEA7F9FD2C1E75192 /* BibleVerse.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC690782DBFAA07F65C21CF /* BibleVerse.swift */; };
+		BB0778F529A3E89F6C8D7649 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A76B4F81C08C19C2767A559D /* HistoryView.swift */; };
+		E898405BE29F68CE4E2F6ECF /* BrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2EEF9C2B8C818620DF92011 /* BrowseView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		471A46AB4823BAE90F2EB5F8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 48F6B7ABD860A8294F8B4E41 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BA02706D0B5677FB86BB8294;
+			remoteInfo = Mazash;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		4C99996C12C769C3B2DBAC8D /* VerseMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseMatcher.swift; sourceTree = "<group>"; };
+		5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
+		5E18999195E2043BD602F81C /* MazashTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MazashTheme.swift; sourceTree = "<group>"; };
+		6A156280B03F875099D98164 /* MazashApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MazashApp.swift; sourceTree = "<group>"; };
+		742574E6D01C3F92C8FB3576 /* ListenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListenView.swift; sourceTree = "<group>"; };
+		78A0512D18CF8DD6A65B598F /* MazashTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MazashTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C23BA863C24B83EC23E56FE /* VerseDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseDetailView.swift; sourceTree = "<group>"; };
+		8D70C86D84E7E2A97059CB2B /* SavedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedView.swift; sourceTree = "<group>"; };
+		A76B4F81C08C19C2767A559D /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		AD3AA8128FBA3D6589896527 /* VerseMatchSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseMatchSheet.swift; sourceTree = "<group>"; };
+		C5721A5205CB93DB2B493E31 /* verses.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = verses.json; sourceTree = "<group>"; };
+		C9A97BC520135EA548FF935D /* VerseMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseMatcherTests.swift; sourceTree = "<group>"; };
+		CBD2A1D7D1832691680603CC /* Mazash.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Mazash.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EFC690782DBFAA07F65C21CF /* BibleVerse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleVerse.swift; sourceTree = "<group>"; };
+		F2EEF9C2B8C818620DF92011 /* BrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseView.swift; sourceTree = "<group>"; };
+		FE2837F2E8E47105CE037880 /* VerseCorpus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseCorpus.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1F81F8F2886F993BACCB7192 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				F2EEF9C2B8C818620DF92011 /* BrowseView.swift */,
+				A76B4F81C08C19C2767A559D /* HistoryView.swift */,
+				742574E6D01C3F92C8FB3576 /* ListenView.swift */,
+				8D70C86D84E7E2A97059CB2B /* SavedView.swift */,
+				7C23BA863C24B83EC23E56FE /* VerseDetailView.swift */,
+				AD3AA8128FBA3D6589896527 /* VerseMatchSheet.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		327EE8982AC230CDBFC01952 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				EFC690782DBFAA07F65C21CF /* BibleVerse.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		630839B67F0D2CB1E6C33B04 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				C5721A5205CB93DB2B493E31 /* verses.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		8B831F0FDF9F27D35B9732F9 /* Mazash */ = {
+			isa = PBXGroup;
+			children = (
+				6A156280B03F875099D98164 /* MazashApp.swift */,
+				327EE8982AC230CDBFC01952 /* Models */,
+				630839B67F0D2CB1E6C33B04 /* Resources */,
+				CC25D5878370D3AC785E7B08 /* Services */,
+				E9C9BBE6E082E4954D39A9CA /* Theme */,
+				1F81F8F2886F993BACCB7192 /* Views */,
+			);
+			path = Mazash;
+			sourceTree = "<group>";
+		};
+		8CE797D4D0E3853C189B7144 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CBD2A1D7D1832691680603CC /* Mazash.app */,
+				78A0512D18CF8DD6A65B598F /* MazashTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AEB8EF9BBABDD299EF451E3E /* MazashTests */ = {
+			isa = PBXGroup;
+			children = (
+				C9A97BC520135EA548FF935D /* VerseMatcherTests.swift */,
+			);
+			path = MazashTests;
+			sourceTree = "<group>";
+		};
+		CC25D5878370D3AC785E7B08 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */,
+				FE2837F2E8E47105CE037880 /* VerseCorpus.swift */,
+				4C99996C12C769C3B2DBAC8D /* VerseMatcher.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		E40FECD69CB640E4DCDAEDCD = {
+			isa = PBXGroup;
+			children = (
+				8B831F0FDF9F27D35B9732F9 /* Mazash */,
+				AEB8EF9BBABDD299EF451E3E /* MazashTests */,
+				8CE797D4D0E3853C189B7144 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E9C9BBE6E082E4954D39A9CA /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				5E18999195E2043BD602F81C /* MazashTheme.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BA02706D0B5677FB86BB8294 /* Mazash */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8D260A8BD9443435FCAA6585 /* Build configuration list for PBXNativeTarget "Mazash" */;
+			buildPhases = (
+				A959DC511D1C738792C003E7 /* Sources */,
+				70C497CFB945162841D873E0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Mazash;
+			packageProductDependencies = (
+			);
+			productName = Mazash;
+			productReference = CBD2A1D7D1832691680603CC /* Mazash.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D216DCC915B74D755FC1DD5B /* MazashTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E278C5FA145EA072BB9989BD /* Build configuration list for PBXNativeTarget "MazashTests" */;
+			buildPhases = (
+				4A74E79785A8DC452D183767 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3D17140F8AF736FB0FE20FF2 /* PBXTargetDependency */,
+			);
+			name = MazashTests;
+			packageProductDependencies = (
+			);
+			productName = MazashTests;
+			productReference = 78A0512D18CF8DD6A65B598F /* MazashTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		48F6B7ABD860A8294F8B4E41 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = B35A62EBFBA48D21CB5F193F /* Build configuration list for PBXProject "Mazash" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E40FECD69CB640E4DCDAEDCD;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8CE797D4D0E3853C189B7144 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BA02706D0B5677FB86BB8294 /* Mazash */,
+				D216DCC915B74D755FC1DD5B /* MazashTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		70C497CFB945162841D873E0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B36678362F91F9FABADA4C04 /* verses.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4A74E79785A8DC452D183767 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA538BBCA81570543E746488 /* VerseMatcherTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A959DC511D1C738792C003E7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B735DFDEEA7F9FD2C1E75192 /* BibleVerse.swift in Sources */,
+				E898405BE29F68CE4E2F6ECF /* BrowseView.swift in Sources */,
+				BB0778F529A3E89F6C8D7649 /* HistoryView.swift in Sources */,
+				0F2582ACCB27E2F34234658B /* ListenView.swift in Sources */,
+				850C8A69A47C7128AD113022 /* MazashApp.swift in Sources */,
+				844F4F348437E270B297A22F /* MazashTheme.swift in Sources */,
+				3F9302556AF3183F799F002C /* SavedView.swift in Sources */,
+				0DFD8EB0A221810325ECBFBB /* SpeechRecognizer.swift in Sources */,
+				6359A24C3067DCE09B215633 /* VerseCorpus.swift in Sources */,
+				AB1485B51798E00A44AACDAE /* VerseDetailView.swift in Sources */,
+				A8F225D15EFE870BD7C0E11E /* VerseMatchSheet.swift in Sources */,
+				3D1705C4E092892C0DE0DD24 /* VerseMatcher.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3D17140F8AF736FB0FE20FF2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BA02706D0B5677FB86BB8294 /* Mazash */;
+			targetProxy = 471A46AB4823BAE90F2EB5F8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		215E6D5FC5C72CA1C4ACB449 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		254C435CD623FAED4969A59F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Generated/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Mazash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mazash.app;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		26FE3615FD2FC740EDED7A63 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		4AD6C51EDEA3E1992CD9052B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mazash.app/Mazash";
+			};
+			name = Debug;
+		};
+		4AE30146B8D2612A4FCF882C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Generated/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Mazash;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mazash.app;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A92A6242D642E00BBE18E8D9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mazash.app/Mazash";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8D260A8BD9443435FCAA6585 /* Build configuration list for PBXNativeTarget "Mazash" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AE30146B8D2612A4FCF882C /* Debug */,
+				254C435CD623FAED4969A59F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B35A62EBFBA48D21CB5F193F /* Build configuration list for PBXProject "Mazash" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26FE3615FD2FC740EDED7A63 /* Debug */,
+				215E6D5FC5C72CA1C4ACB449 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E278C5FA145EA072BB9989BD /* Build configuration list for PBXNativeTarget "MazashTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AD6C51EDEA3E1992CD9052B /* Debug */,
+				A92A6242D642E00BBE18E8D9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 48F6B7ABD860A8294F8B4E41 /* Project object */;
+}
