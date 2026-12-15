@@ -133,26 +133,29 @@ final class SpeechListeningController: ObservableObject {
         let matches = library.matcher.match(trimmed, limit: 5, minConfidence: 0.22)
         self.liveMatches = matches
 
-        // Trust direct verse matching first so typos/voice slips don't trigger unrelated AI guesses
-        if let top = matches.first, top.confidence >= 0.44 {
+        // If the query looks like a meta-question ("Bible verse that talks about..."),
+        // route directly to AI semantic reasoning so words like "talk" don't falsely match "talketh".
+        let isQuestionStyle = Self.looksLikeTopicQuestion(trimmed)
+
+        if !isQuestionStyle, let top = matches.first, top.confidence >= 0.44 {
             self.lockedMatch = top
             return matches
         }
 
-        // No direct quote match -> think with AI about the story or event
+        // Think with on-device Apple NaturalLanguage AI about the topic, story, or event
         isThinkingWithAI = true
         let aiResult = await AIVerseReasoner.think(about: trimmed, library: library)
         isThinkingWithAI = false
 
         if let ai = aiResult {
-            self.liveMatches = [ai.match] + matches.filter { $0.id != ai.match.id }
+            self.liveMatches = [ai.match] + ai.alternates
             self.lockedMatch = ai.match
             return self.liveMatches
-        } else if let fallback = matches.first {
+        } else if !isQuestionStyle, let fallback = matches.first, fallback.confidence >= 0.35 {
             self.lockedMatch = fallback
             return matches
         } else {
-            self.errorMessage = "No close verse found for “\(trimmed)”. Try adding a few more words."
+            self.errorMessage = "Couldn't find a close verse for “\(trimmed)”. Try describing it a bit differently or quoting a few words."
             return []
         }
     }
@@ -198,28 +201,33 @@ final class SpeechListeningController: ObservableObject {
         stopListening()
         guard !spoken.isEmpty else { return }
 
-        // Trust direct verse match whenever confidence >= 0.44 (prevents AI from overriding
-        // a valid verse just because of a minor speech-to-text slip like "part" vs "path").
-        if let best = liveMatches.first, best.confidence >= 0.44 {
+        let isQuestionStyle = Self.looksLikeTopicQuestion(spoken)
+
+        if !isQuestionStyle, let best = liveMatches.first, best.confidence >= 0.44 {
             lockedMatch = best
             return
         }
 
-        // Only use AI reasoning when the user described an event/story rather than quoting a verse
         Task {
             self.isThinkingWithAI = true
             let aiResult = await AIVerseReasoner.think(about: spoken, library: self.library)
             self.isThinkingWithAI = false
 
             if let ai = aiResult {
-                self.liveMatches = [ai.match] + self.liveMatches.filter { $0.id != ai.match.id }
+                self.liveMatches = [ai.match] + ai.alternates
                 self.lockedMatch = ai.match
-            } else if let fallback = self.liveMatches.first {
+            } else if !isQuestionStyle, let fallback = self.liveMatches.first, fallback.confidence >= 0.35 {
                 self.lockedMatch = fallback
             } else {
                 self.errorMessage = "Couldn't pinpoint that verse yet. Try editing the text below or saying a bit more."
             }
         }
+    }
+
+    private static func looksLikeTopicQuestion(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        let triggers = ["bible verse", "verse that", "verse about", "scripture about", "scripture that", "story where", "story about", "talks about", "talk about", "that talk", "what verse", "which verse"]
+        return triggers.contains { lower.contains($0) }
     }
 
     private func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
