@@ -17,10 +17,20 @@ final class SpeechListeningController: ObservableObject {
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
-    private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private let speechRecognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     private var demoTask: Task<Void, Never>?
 
     var autoStopOnMatch = true
+
+    private static let bibleContextualStrings: [String] = [
+        "Genesis", "Exodus", "Leviticus", "Deuteronomy", "Joshua", "Psalms", "Psalm",
+        "Proverbs", "Ecclesiastes", "Isaiah", "Jeremiah", "Ezekiel", "Daniel",
+        "Matthew", "Luke", "John", "Romans", "Corinthians", "Galatians", "Ephesians",
+        "Philippians", "Colossians", "Thessalonians", "Timothy", "Hebrews", "Revelation",
+        "shepherd", "begotten", "whosoever", "everlasting", "righteousness", "strengtheneth",
+        "strengthens", "tribulation", "salvation", "deliverance", "commandments", "hallelujah",
+        "Christ", "Lord", "Messiah", "Jerusalem", "Galilee", "Pharisees", "apostle"
+    ]
 
     init(library: BibleLibrary = .shared) {
         self.library = library
@@ -59,12 +69,16 @@ final class SpeechListeningController: ObservableObject {
         }
 
         do {
+            // Use .spokenAudio (not .measurement) so iOS applies automatic gain control
+            // and voice noise suppression for natural accents, casual tone, and room audio.
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
+            request.taskHint = .dictation
+            request.contextualStrings = Self.bibleContextualStrings
             request.addsPunctuation = false
             self.recognitionRequest = request
 
@@ -140,7 +154,7 @@ final class SpeechListeningController: ObservableObject {
     }
 
     func identifyManualText(_ query: String) -> [VerseMatch] {
-        let matches = library.matcher.match(query, limit: 5, minConfidence: 0.25)
+        let matches = library.matcher.match(query, limit: 5, minConfidence: 0.22)
         self.transcript = query
         self.liveMatches = matches
         if let top = matches.first {
@@ -169,7 +183,7 @@ final class SpeechListeningController: ObservableObject {
 
     private func handleIncomingTranscript(_ spoken: String) {
         transcript = spoken
-        let matches = library.matcher.match(spoken, limit: 4, minConfidence: 0.30)
+        let matches = library.matcher.match(spoken, limit: 4, minConfidence: 0.22)
         liveMatches = matches
 
         if autoStopOnMatch, let best = matches.first, library.matcher.shouldAutoLock(best, spokenText: spoken) {

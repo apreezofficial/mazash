@@ -9,7 +9,8 @@ import kotlin.math.min
 
 /**
  * High-speed inverted-index Bible verse recognition engine ("Shazam for Bible verses").
- * Scales cleanly to all 31,102 verses in <5ms per query on-device.
+ * Supports casual speech, accents, and filler words via sliding-window scoring,
+ * phonetic Soundex fallback, stemming, and modern-to-KJV normalization.
  */
 class VerseMatcher(verses: List<BibleVerse>) {
     private data class IndexedVerse(
@@ -17,31 +18,38 @@ class VerseMatcher(verses: List<BibleVerse>) {
         val normalizedText: String,
         val tokens: List<String>,
         val contentTokens: Set<String>,
+        val phoneticTokens: Set<String>,
         val bigrams: Set<String>
     )
 
     private val entries: List<IndexedVerse>
     private val invertedIndex: Map<String, List<Int>>
+    private val phoneticIndex: Map<String, List<Int>>
     private val idf: Map<String, Double>
     private val referenceLookup: Map<String, Int>
 
     init {
         val builtEntries = ArrayList<IndexedVerse>(verses.size)
         val postings = HashMap<String, MutableList<Int>>()
+        val soundexPostings = HashMap<String, MutableList<Int>>()
         val refs = HashMap<String, Int>(verses.size)
 
         verses.forEachIndexed { idx, verse ->
             val tokens = tokenize(verse.text)
             val content = tokens.filterNot { it in stopWords }.toSet()
+            val indexTokens = content.ifEmpty { tokens.toSet() }
+            val phonetics = indexTokens.mapNotNull(::soundex).toSet()
             val bigrams = makeBigrams(tokens)
-            builtEntries.add(IndexedVerse(verse, tokens.joinToString(" "), tokens, content, bigrams))
+            builtEntries.add(IndexedVerse(verse, tokens.joinToString(" "), tokens, content, phonetics, bigrams))
 
             val normBook = normalizeBookName(verse.book)
             refs["$normBook|${verse.chapter}|${verse.verse}"] = idx
 
-            val indexTokens = content.ifEmpty { tokens.toSet() }
             for (token in indexTokens) {
                 postings.getOrPut(token) { ArrayList() }.add(idx)
+            }
+            for (code in phonetics) {
+                soundexPostings.getOrPut(code) { ArrayList() }.add(idx)
             }
         }
 
@@ -53,19 +61,54 @@ class VerseMatcher(verses: List<BibleVerse>) {
 
         entries = builtEntries
         invertedIndex = postings
+        phoneticIndex = soundexPostings
         idf = computedIdf
         referenceLookup = refs
     }
 
-    fun match(query: String, limit: Int = 5, minConfidence: Double = 0.28): List<VerseMatch> {
+    fun match(query: String, limit: Int = 5, minConfidence: Double = 0.22): List<VerseMatch> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
 
         matchDirectReference(trimmed)?.let { return listOf(it) }
 
-        val queryTokens = tokenize(trimmed)
-        if (queryTokens.isEmpty()) return emptyList()
+        val allTokens = tokenize(trimmed)
+        if (allTokens.isEmpty()) return emptyList()
 
+        val windows = mutableListOf(allTokens)
+        if (allTokens.size > 10) {
+            windows.add(allTokens.takeLast(12))
+            windows.add(allTokens.takeLast(7))
+        } else if (allTokens.size > 6) {
+            windows.add(allTokens.takeLast(6))
+        }
+
+        val bestByVerse = HashMap<String, VerseMatch>()
+        for (window in windows) {
+            for (candidate in matchTokens(window, trimmed, limit * 2, minConfidence)) {
+                val existing = bestByVerse[candidate.verse.id]
+                if (existing == null || candidate.confidence > existing.confidence) {
+                    bestByVerse[candidate.verse.id] = candidate
+                }
+            }
+        }
+
+        return bestByVerse.values
+            .sortedWith(compareByDescending<VerseMatch> { it.confidence }.thenBy { it.verse.reference })
+            .take(limit)
+    }
+
+    fun shouldAutoLock(match: VerseMatch, spokenText: String): Boolean {
+        val wordCount = tokenize(spokenText).size
+        return (match.confidence >= 0.70 && wordCount >= 4) || match.confidence >= 0.90
+    }
+
+    private fun matchTokens(
+        queryTokens: List<String>,
+        rawQuery: String,
+        limit: Int,
+        minConfidence: Double
+    ): List<VerseMatch> {
         val queryNormalized = queryTokens.joinToString(" ")
         val queryContent = queryTokens.filterNot { it in stopWords }.toSet().ifEmpty { queryTokens.toSet() }
         val queryBigrams = makeBigrams(queryTokens)
@@ -78,13 +121,14 @@ class VerseMatcher(verses: List<BibleVerse>) {
                 for (docIdx in docs) {
                     candidateScores[docIdx] = (candidateScores[docIdx] ?: 0.0) + weight
                 }
-            } else if (token.length >= 5) {
-                for ((vocabToken, vocabDocs) in invertedIndex) {
-                    if (abs(vocabToken.length - token.length) <= 1 && vocabToken.first() == token.first() && isFuzzyEqual(token, vocabToken)) {
-                        val weight = (idf[vocabToken] ?: 1.0) * 0.85
-                        for (docIdx in vocabDocs) {
-                            candidateScores[docIdx] = (candidateScores[docIdx] ?: 0.0) + weight
-                        }
+            } else {
+                val code = soundex(token)
+                val phoneticDocs = if (code != null) phoneticIndex[code] else null
+                if (phoneticDocs != null) {
+                    val cap = min(phoneticDocs.size, 350)
+                    for (i in 0 until cap) {
+                        val docIdx = phoneticDocs[i]
+                        candidateScores[docIdx] = (candidateScores[docIdx] ?: 0.0) + 1.35
                     }
                 }
             }
@@ -101,18 +145,13 @@ class VerseMatcher(verses: List<BibleVerse>) {
             val entry = entries[idx]
             val score = scoreEntry(entry, queryNormalized, queryTokens, queryContent, queryBigrams)
             if (score >= minConfidence) {
-                VerseMatch(entry.verse, min(score, 0.99), trimmed)
+                VerseMatch(entry.verse, min(score, 0.99), rawQuery)
             } else {
                 null
             }
         }
-            .sortedWith(compareByDescending<VerseMatch> { it.confidence }.thenBy { it.verse.reference })
+            .sortedByDescending { it.confidence }
             .take(limit)
-    }
-
-    fun shouldAutoLock(match: VerseMatch, spokenText: String): Boolean {
-        val wordCount = tokenize(spokenText).size
-        return (match.confidence >= 0.72 && wordCount >= 4) || match.confidence >= 0.92
     }
 
     private fun scoreEntry(
@@ -136,18 +175,19 @@ class VerseMatcher(verses: List<BibleVerse>) {
         var matchedWeight = 0.0
         var totalQueryWeight = 0.0
         for (token in queryContent) {
-            val w = idf[token] ?: 1.5
+            val w = idf[token] ?: 1.8
             totalQueryWeight += w
-            if (token in effectiveVerse) {
-                matchedWeight += w
-            } else if (token.length >= 5 && effectiveVerse.any { isFuzzyEqual(token, it) }) {
-                matchedWeight += w * 0.85
+            val code = soundex(token)
+            when {
+                token in effectiveVerse -> matchedWeight += w
+                token.length >= 4 && effectiveVerse.any { isFuzzyEqual(token, it) } -> matchedWeight += w * 0.88
+                code != null && code in entry.phoneticTokens -> matchedWeight += w * 0.76
             }
         }
 
         var totalVerseWeight = 0.0
         for (token in effectiveVerse) {
-            totalVerseWeight += idf[token] ?: 1.5
+            totalVerseWeight += idf[token] ?: 1.8
         }
 
         val precision = matchedWeight / max(totalQueryWeight, 0.001)
@@ -161,10 +201,10 @@ class VerseMatcher(verses: List<BibleVerse>) {
             0.0
         }
 
-        val blended = (precision * 0.45) + (f1 * 0.25) + (bigramScore * 0.30)
+        val blended = (precision * 0.48) + (f1 * 0.24) + (bigramScore * 0.28)
         val lengthFactor = when {
             queryTokens.size < 2 -> 0.55
-            queryTokens.size == 2 -> 0.82
+            queryTokens.size == 2 -> 0.84
             else -> 1.0
         }
         return max(phraseScore, blended * lengthFactor)
@@ -195,7 +235,37 @@ class VerseMatcher(verses: List<BibleVerse>) {
             synonymMap[word]?.let { return it }
             if (word.length > 5 && word.endsWith("eth")) return word.dropLast(3)
             if (word.length > 5 && word.endsWith("est")) return word.dropLast(3)
+            if (word.length > 5 && word.endsWith("ing")) return word.dropLast(3)
+            if (word.length > 4 && word.endsWith("ed")) return word.dropLast(2)
+            if (word.length > 4 && word.endsWith("es")) return word.dropLast(2)
+            if (word.length > 4 && word.endsWith("s") && !word.endsWith("ss")) return word.dropLast(1)
             return word
+        }
+
+        fun soundex(word: String): String? {
+            if (word.length < 3 || !word[0].isLetter()) return null
+            val sb = StringBuilder().append(word[0])
+            var last = soundexDigit(word[0])
+            for (i in 1 until word.length) {
+                val d = soundexDigit(word[i])
+                if (d != '0' && d != last) {
+                    sb.append(d)
+                    if (sb.length == 4) break
+                }
+                if (d != '0') last = d
+            }
+            while (sb.length < 4) sb.append('0')
+            return sb.toString()
+        }
+
+        private fun soundexDigit(ch: Char): Char = when (ch) {
+            'b', 'f', 'p', 'v' -> '1'
+            'c', 'g', 'j', 'k', 'q', 's', 'x', 'z' -> '2'
+            'd', 't' -> '3'
+            'l' -> '4'
+            'm', 'n' -> '5'
+            'r' -> '6'
+            else -> '0'
         }
 
         private fun normalizeBookName(book: String): String {
@@ -234,21 +304,27 @@ class VerseMatcher(verses: List<BibleVerse>) {
             "of", "with", "by", "from", "is", "are", "was", "were", "be", "been",
             "it", "that", "this", "i", "me", "my", "we", "our", "you", "your",
             "he", "him", "his", "she", "her", "they", "them", "their", "as", "not",
-            "unto", "upon", "shall", "will", "all", "who", "which", "have", "has"
+            "unto", "upon", "shall", "will", "all", "who", "which", "have", "has",
+            "um", "uh", "like", "just", "so", "okay", "ok", "yeah", "well"
         )
 
         private val synonymMap = mapOf(
             "thee" to "you", "thou" to "you", "ye" to "you",
             "thy" to "your", "thine" to "your",
-            "hath" to "has", "doth" to "does", "saith" to "says",
+            "hath" to "has", "doth" to "does", "saith" to "says", "said" to "says",
             "shalt" to "shall", "wilt" to "will", "art" to "are", "yea" to "yes",
             "charity" to "love", "patient" to "longsuffering",
-            "anxious" to "careful", "worried" to "careful",
+            "anxious" to "careful", "worried" to "careful", "worry" to "careful",
             "strengthens" to "strengthen", "strengtheneth" to "strengthen",
             "believes" to "believe", "believeth" to "believe",
             "loves" to "love", "loveth" to "love",
             "cares" to "care", "careth" to "care",
             "plans" to "thoughts", "prosper" to "peace",
+            "eternal" to "everlasting", "forever" to "everlasting",
+            "scared" to "fear", "afraid" to "fear",
+            "tired" to "weary", "exhausted" to "weary",
+            "lack" to "want", "nothing" to "want",
+            "die" to "perish", "guide" to "direct",
             "psalm" to "psalms"
         )
 

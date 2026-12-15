@@ -1,18 +1,24 @@
 import Foundation
 
 /// High-speed inverted-index Bible verse recognition engine ("Shazam for Bible verses").
-/// Scales smoothly to all 31,102 verses in <5ms per query on-device.
+/// Built for real-world casual speech, accents, paraphrasing, and background filler:
+/// - O(1) direct reference lookup
+/// - Sliding-window matching so filler words before a quote don't hurt accuracy
+/// - Phonetic (Soundex) + fuzzy edit matching for accent/ASR transcription quirks
+/// - Stemming + modern-to-KJV synonym normalization
 final class VerseMatcher {
     private struct IndexedVerse {
         let verse: BibleVerse
         let normalizedText: String
         let tokens: [String]
         let contentTokens: Set<String>
+        let phoneticTokens: Set<String>
         let bigrams: Set<String>
     }
 
     private let entries: [IndexedVerse]
     private let invertedIndex: [String: [Int]]
+    private let phoneticIndex: [String: [Int]]
     private let idf: [String: Double]
     private let referenceLookup: [String: Int]
 
@@ -23,12 +29,15 @@ final class VerseMatcher {
         builtEntries.reserveCapacity(verses.count)
 
         var postings: [String: [Int]] = [:]
+        var soundexPostings: [String: [Int]] = [:]
         var refs: [String: Int] = [:]
         refs.reserveCapacity(verses.count)
 
         for (idx, verse) in verses.enumerated() {
             let tokens = Self.tokenize(verse.text)
             let content = Set(tokens.filter { !Self.stopWords.contains($0) })
+            let indexTokens = content.isEmpty ? Set(tokens) : content
+            let phonetics = Set(indexTokens.compactMap { Self.soundex($0) })
             let bigrams = Self.makeBigrams(tokens)
 
             builtEntries.append(
@@ -37,6 +46,7 @@ final class VerseMatcher {
                     normalizedText: tokens.joined(separator: " "),
                     tokens: tokens,
                     contentTokens: content,
+                    phoneticTokens: phonetics,
                     bigrams: bigrams
                 )
             )
@@ -44,9 +54,11 @@ final class VerseMatcher {
             let normBook = Self.normalizeBookName(verse.book)
             refs["\(normBook)|\(verse.chapter)|\(verse.verse)"] = idx
 
-            let indexTokens = content.isEmpty ? Set(tokens) : content
             for token in indexTokens {
                 postings[token, default: []].append(idx)
+            }
+            for code in phonetics {
+                soundexPostings[code, default: []].append(idx)
             }
         }
 
@@ -59,11 +71,12 @@ final class VerseMatcher {
 
         self.entries = builtEntries
         self.invertedIndex = postings
+        self.phoneticIndex = soundexPostings
         self.idf = computedIdf
         self.referenceLookup = refs
     }
 
-    func match(_ query: String, limit: Int = 5, minConfidence: Double = 0.28) -> [VerseMatch] {
+    func match(_ query: String, limit: Int = 5, minConfidence: Double = 0.22) -> [VerseMatch] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
@@ -72,15 +85,54 @@ final class VerseMatcher {
             return [refMatch]
         }
 
-        let queryTokens = Self.tokenize(trimmed)
-        guard !queryTokens.isEmpty else { return [] }
+        let allTokens = Self.tokenize(trimmed)
+        guard !allTokens.isEmpty else { return [] }
 
+        // Evaluate both full transcript and trailing sliding windows so casual filler words
+        // spoken before the verse (e.g. "um like you know the lord is my shepherd") don't dilute matches.
+        var windows: [[String]] = [allTokens]
+        if allTokens.count > 10 {
+            windows.append(Array(allTokens.suffix(12)))
+            windows.append(Array(allTokens.suffix(7)))
+        } else if allTokens.count > 6 {
+            windows.append(Array(allTokens.suffix(6)))
+        }
+
+        var bestByVerse: [String: VerseMatch] = [:]
+        for window in windows {
+            for candidate in matchTokens(window, rawQuery: trimmed, limit: limit * 2, minConfidence: minConfidence) {
+                if let existing = bestByVerse[candidate.verse.id] {
+                    if candidate.confidence > existing.confidence {
+                        bestByVerse[candidate.verse.id] = candidate
+                    }
+                } else {
+                    bestByVerse[candidate.verse.id] = candidate
+                }
+            }
+        }
+
+        return bestByVerse.values
+            .sorted { lhs, rhs in
+                if abs(lhs.confidence - rhs.confidence) > 0.001 {
+                    return lhs.confidence > rhs.confidence
+                }
+                return lhs.verse.reference < rhs.verse.reference
+            }
+            .prefix(limit)
+            .map { $0 }
+    }
+
+    func shouldAutoLock(_ match: VerseMatch, spokenText: String) -> Bool {
+        let wordCount = Self.tokenize(spokenText).count
+        return (match.confidence >= 0.70 && wordCount >= 4) || match.confidence >= 0.90
+    }
+
+    private func matchTokens(_ queryTokens: [String], rawQuery: String, limit: Int, minConfidence: Double) -> [VerseMatch] {
         let queryNormalized = queryTokens.joined(separator: " ")
         let queryContent = Set(queryTokens.filter { !Self.stopWords.contains($0) })
         let effectiveQueryTokens = queryContent.isEmpty ? Set(queryTokens) : queryContent
         let queryBigrams = Self.makeBigrams(queryTokens)
 
-        // 2. Candidate retrieval via inverted index (IDF-weighted)
         var candidateScores: [Int: Double] = [:]
         for token in effectiveQueryTokens {
             if let docs = invertedIndex[token] {
@@ -88,22 +140,18 @@ final class VerseMatcher {
                 for docIdx in docs {
                     candidateScores[docIdx, default: 0.0] += weight
                 }
-            } else if token.count >= 5 {
-                // Fuzzy fallback against vocabulary for speech-to-text typos (e.g. "shepard" -> "shepherd")
-                for (vocabToken, docs) in invertedIndex where abs(vocabToken.count - token.count) <= 1 && vocabToken.first == token.first {
-                    if Self.isFuzzyEqual(token, vocabToken) {
-                        let weight = (idf[vocabToken] ?? 1.0) * 0.85
-                        for docIdx in docs {
-                            candidateScores[docIdx, default: 0.0] += weight
-                        }
-                    }
+            } else if let code = Self.soundex(token), let phoneticDocs = phoneticIndex[code] {
+                // Phonetic Soundex fallback catches accent/homophone ASR slips ("fate"->"faith", "graze"->"grace", "shepard"->"shepherd")
+                let cap = min(phoneticDocs.count, 350)
+                for i in 0..<cap {
+                    let docIdx = phoneticDocs[i]
+                    candidateScores[docIdx, default: 0.0] += 1.35
                 }
             }
         }
 
         guard !candidateScores.isEmpty else { return [] }
 
-        // Keep top 160 candidates for detailed scoring
         let topCandidates = candidateScores
             .sorted { $0.value > $1.value }
             .prefix(160)
@@ -122,24 +170,14 @@ final class VerseMatcher {
                 queryBigrams: queryBigrams
             )
             if score >= minConfidence {
-                results.append(VerseMatch(verse: entry.verse, confidence: min(score, 0.99), matchedQuery: trimmed))
+                results.append(VerseMatch(verse: entry.verse, confidence: min(score, 0.99), matchedQuery: rawQuery))
             }
         }
 
         return results
-            .sorted { lhs, rhs in
-                if abs(lhs.confidence - rhs.confidence) > 0.001 {
-                    return lhs.confidence > rhs.confidence
-                }
-                return lhs.verse.reference < rhs.verse.reference
-            }
+            .sorted { $0.confidence > $1.confidence }
             .prefix(limit)
             .map { $0 }
-    }
-
-    func shouldAutoLock(_ match: VerseMatch, spokenText: String) -> Bool {
-        let wordCount = Self.tokenize(spokenText).count
-        return (match.confidence >= 0.72 && wordCount >= 4) || match.confidence >= 0.92
     }
 
     // MARK: - Detailed Candidate Scoring
@@ -166,18 +204,20 @@ final class VerseMatcher {
         var matchedWeight = 0.0
         var totalQueryWeight = 0.0
         for token in queryContent {
-            let w = idf[token] ?? 1.5
+            let w = idf[token] ?? 1.8
             totalQueryWeight += w
             if effectiveVerse.contains(token) {
                 matchedWeight += w
-            } else if token.count >= 5 && effectiveVerse.contains(where: { Self.isFuzzyEqual(token, $0) }) {
-                matchedWeight += w * 0.85
+            } else if token.count >= 4 && effectiveVerse.contains(where: { Self.isFuzzyEqual(token, $0) }) {
+                matchedWeight += w * 0.88
+            } else if let code = Self.soundex(token), entry.phoneticTokens.contains(code) {
+                matchedWeight += w * 0.76
             }
         }
 
         var totalVerseWeight = 0.0
         for token in effectiveVerse {
-            totalVerseWeight += idf[token] ?? 1.5
+            totalVerseWeight += idf[token] ?? 1.8
         }
 
         let queryPrecision = matchedWeight / max(totalQueryWeight, 0.001)
@@ -194,8 +234,8 @@ final class VerseMatcher {
             bigramScore = 0.0
         }
 
-        let blended = (queryPrecision * 0.45) + (tokenF1 * 0.25) + (bigramScore * 0.30)
-        let lengthFactor = queryTokens.count < 2 ? 0.55 : (queryTokens.count == 2 ? 0.82 : 1.0)
+        let blended = (queryPrecision * 0.48) + (tokenF1 * 0.24) + (bigramScore * 0.28)
+        let lengthFactor = queryTokens.count < 2 ? 0.55 : (queryTokens.count == 2 ? 0.84 : 1.0)
         return max(phraseScore, blended * lengthFactor)
     }
 
@@ -219,7 +259,7 @@ final class VerseMatcher {
         return nil
     }
 
-    // MARK: - Normalization
+    // MARK: - Normalization & Phonetics
 
     static func tokenize(_ text: String) -> [String] {
         let cleaned = text
@@ -236,7 +276,40 @@ final class VerseMatcher {
         if let mapped = synonymMap[word] { return mapped }
         if word.count > 5 && word.hasSuffix("eth") { return String(word.dropLast(3)) }
         if word.count > 5 && word.hasSuffix("est") { return String(word.dropLast(3)) }
+        if word.count > 5 && word.hasSuffix("ing") { return String(word.dropLast(3)) }
+        if word.count > 4 && word.hasSuffix("ed") { return String(word.dropLast(2)) }
+        if word.count > 4 && word.hasSuffix("es") { return String(word.dropLast(2)) }
+        if word.count > 4 && word.hasSuffix("s") && !word.hasSuffix("ss") { return String(word.dropLast(1)) }
         return word
+    }
+
+    /// Lightweight American Soundex for phonetic matching of accented or misheard words.
+    static func soundex(_ word: String) -> String? {
+        guard word.count >= 3, let first = word.first, first.isLetter else { return nil }
+        var result = String(first)
+        var lastDigit: Character = soundexDigit(first)
+        for ch in word.dropFirst() {
+            let d = soundexDigit(ch)
+            if d != "0" && d != lastDigit {
+                result.append(d)
+                if result.count == 4 { break }
+            }
+            if d != "0" { lastDigit = d }
+        }
+        while result.count < 4 { result.append("0") }
+        return result
+    }
+
+    private static func soundexDigit(_ ch: Character) -> Character {
+        switch ch {
+        case "b", "f", "p", "v": return "1"
+        case "c", "g", "j", "k", "q", "s", "x", "z": return "2"
+        case "d", "t": return "3"
+        case "l": return "4"
+        case "m", "n": return "5"
+        case "r": return "6"
+        default: return "0"
+        }
     }
 
     private static func normalizeBookName(_ book: String) -> String {
@@ -282,21 +355,27 @@ final class VerseMatcher {
         "of", "with", "by", "from", "is", "are", "was", "were", "be", "been",
         "it", "that", "this", "i", "me", "my", "we", "our", "you", "your",
         "he", "him", "his", "she", "her", "they", "them", "their", "as", "not",
-        "unto", "upon", "shall", "will", "all", "who", "which", "have", "has"
+        "unto", "upon", "shall", "will", "all", "who", "which", "have", "has",
+        "um", "uh", "like", "just", "so", "okay", "ok", "yeah", "well"
     ]
 
     private static let synonymMap: [String: String] = [
         "thee": "you", "thou": "you", "ye": "you",
         "thy": "your", "thine": "your",
-        "hath": "has", "doth": "does", "saith": "says",
+        "hath": "has", "doth": "does", "saith": "says", "said": "says",
         "shalt": "shall", "wilt": "will", "art": "are", "yea": "yes",
         "charity": "love", "patient": "longsuffering",
-        "anxious": "careful", "worried": "careful",
+        "anxious": "careful", "worried": "careful", "worry": "careful",
         "strengthens": "strengthen", "strengtheneth": "strengthen",
         "believes": "believe", "believeth": "believe",
         "loves": "love", "loveth": "love",
         "cares": "care", "careth": "care",
         "plans": "thoughts", "prosper": "peace",
+        "eternal": "everlasting", "forever": "everlasting",
+        "scared": "fear", "afraid": "fear",
+        "tired": "weary", "exhausted": "weary",
+        "lack": "want", "nothing": "want",
+        "die": "perish", "guide": "direct",
         "psalm": "psalms"
     ]
 
