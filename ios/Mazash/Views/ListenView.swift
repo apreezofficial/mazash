@@ -4,9 +4,11 @@ import SwiftData
 struct ListenView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \IdentifiedVerse.identifiedAt, order: .reverse) private var history: [IdentifiedVerse]
+    @ObservedObject private var library = BibleLibrary.shared
     @StateObject private var listener = SpeechListeningController()
 
     @State private var showTypeSheet = false
+    @State private var showTestCalls = false
     @State private var manualQuery = ""
     @State private var activeMatch: VerseMatch?
     @State private var idlePulse = false
@@ -35,7 +37,7 @@ struct ListenView: View {
                                     .foregroundStyle(.orange)
                             }
                             Spacer()
-                            Text("Offline KJV")
+                            Text(library.isFullBibleReady ? "\(library.verses.count.formatted()) KJV" : "Loading Bible…")
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
@@ -65,19 +67,19 @@ struct ListenView: View {
                                 .font(.title3.bold())
                             Text(listener.isListening
                                  ? "Speak or hold your phone near a sermon, reading, or worship song."
-                                 : "Instant on-device Bible verse recognition.")
+                                 : "Searches all 31,102 Bible verses offline in milliseconds.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
 
                         // Quick actions
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Button {
                                 manualQuery = ""
                                 showTypeSheet = true
                             } label: {
-                                Label("Type phrase", systemImage: "text.magnifyingglass")
+                                Label("Type", systemImage: "text.magnifyingglass")
                                     .font(.subheadline.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
@@ -92,13 +94,25 @@ struct ListenView: View {
                                     }
                                 }
                             } label: {
-                                Label("Demo listen", systemImage: "waveform.badge.mic")
+                                Label("Demo", systemImage: "waveform.badge.mic")
                                     .font(.subheadline.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
                                     .background(MazashTheme.accent.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
                                     .foregroundStyle(MazashTheme.accent)
                             }
+
+                            Button {
+                                showTestCalls = true
+                            } label: {
+                                Label("Test Calls", systemImage: "bolt.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(Color.orange.opacity(0.2), in: RoundedRectangle(cornerRadius: 14))
+                                    .foregroundStyle(.orange)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(20)
@@ -179,6 +193,16 @@ struct ListenView: View {
             }
             .background(MazashTheme.canvas)
             .navigationTitle("Mazash")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showTestCalls = true
+                    } label: {
+                        Image(systemName: "bolt.circle")
+                    }
+                    .accessibilityLabel("Run test calls")
+                }
+            }
             .onAppear {
                 withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                     idlePulse = true
@@ -205,6 +229,15 @@ struct ListenView: View {
                         presentMatch(first)
                     }
                 }
+            }
+            .sheet(isPresented: $showTestCalls) {
+                TestCallsSheet(
+                    listener: listener,
+                    onPickMatch: { match in
+                        showTestCalls = false
+                        presentMatch(match)
+                    }
+                )
             }
         }
     }
@@ -283,11 +316,10 @@ struct MazashListeningOrb: View {
 
 struct TypeToIdentifySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var library = BibleLibrary.shared
     @Binding var query: String
     let onIdentify: (String) -> Void
     @State private var noMatchFound = false
-
-    private let matcher = VerseMatcher()
 
     var body: some View {
         NavigationStack {
@@ -312,7 +344,7 @@ struct TypeToIdentifySheet: View {
                 Button {
                     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty else { return }
-                    if matcher.match(trimmed, limit: 1, minConfidence: 0.25).isEmpty {
+                    if library.matcher.match(trimmed, limit: 1, minConfidence: 0.25).isEmpty {
                         noMatchFound = true
                     } else {
                         dismiss()

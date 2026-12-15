@@ -21,6 +21,11 @@ struct RootView: View {
                     Label("Listen", systemImage: "waveform")
                 }
 
+            BibleView()
+                .tabItem {
+                    Label("Bible", systemImage: "book.fill")
+                }
+
             HistoryView()
                 .tabItem {
                     Label("History", systemImage: "clock")
@@ -29,11 +34,6 @@ struct RootView: View {
             SavedView()
                 .tabItem {
                     Label("Saved", systemImage: "bookmark.fill")
-                }
-
-            BrowseView()
-                .tabItem {
-                    Label("Browse", systemImage: "book.closed")
                 }
         }
         .tint(MazashTheme.accent)

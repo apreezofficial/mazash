@@ -11,6 +11,9 @@ struct VerseMatchSheet: View {
     let onSelectAlternate: (VerseMatch) -> Void
 
     @State private var copied = false
+    @State private var selectedTranslation: BibleAPIService.Translation = .kjv
+    @State private var displayedText: String = ""
+    @State private var loadingTranslation = false
 
     private var latestRecord: IdentifiedVerse? {
         records.first(where: { $0.verseId == match.verse.id })
@@ -18,6 +21,10 @@ struct VerseMatchSheet: View {
 
     private var isSaved: Bool {
         latestRecord?.isSaved ?? false
+    }
+
+    private var activeText: String {
+        displayedText.isEmpty ? match.verse.text : displayedText
     }
 
     var body: some View {
@@ -35,17 +42,31 @@ struct VerseMatchSheet: View {
 
                             Spacer()
 
-                            Text(match.verse.translation)
+                            Menu {
+                                ForEach(BibleAPIService.Translation.allCases) { t in
+                                    Button("\(t.label) — \(t.fullName)") {
+                                        switchTranslation(to: t)
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if loadingTranslation {
+                                        ProgressView().tint(.white).scaleEffect(0.7)
+                                    }
+                                    Text(selectedTranslation.label)
+                                    Image(systemName: "chevron.down").font(.caption2)
+                                }
                                 .font(.caption.weight(.bold))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(Color.white.opacity(0.18), in: Capsule())
+                            }
                         }
 
                         Text(match.verse.reference)
                             .font(.largeTitle.bold())
 
-                        Text("“\(match.verse.text)”")
+                        Text("“\(activeText)”")
                             .font(.title3.weight(.medium))
                             .lineSpacing(5)
 
@@ -78,7 +99,7 @@ struct VerseMatchSheet: View {
                         .buttonStyle(.plain)
 
                         Button {
-                            UIPasteboard.general.string = "\(match.verse.reference) (\(match.verse.translation)) — \(match.verse.text)"
+                            UIPasteboard.general.string = "\(match.verse.reference) (\(selectedTranslation.label)) — \(activeText)"
                             copied = true
                         } label: {
                             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
@@ -89,7 +110,7 @@ struct VerseMatchSheet: View {
                         }
                         .buttonStyle(.plain)
 
-                        ShareLink(item: "\(match.verse.reference) (\(match.verse.translation))\n“\(match.verse.text)”\n— Found with Mazash") {
+                        ShareLink(item: "\(match.verse.reference) (\(selectedTranslation.label))\n“\(activeText)”\n— Found with Mazash") {
                             Label("Share", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity)
@@ -151,6 +172,21 @@ struct VerseMatchSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+        }
+    }
+
+    private func switchTranslation(to translation: BibleAPIService.Translation) {
+        selectedTranslation = translation
+        if translation == .kjv {
+            displayedText = match.verse.text
+            return
+        }
+        loadingTranslation = true
+        Task {
+            defer { loadingTranslation = false }
+            if let fetched = try? await BibleAPIService.fetchVerse(reference: match.verse.reference, translation: translation) {
+                displayedText = fetched
             }
         }
     }

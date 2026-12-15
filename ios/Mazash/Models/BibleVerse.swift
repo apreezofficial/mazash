@@ -1,6 +1,47 @@
 import Foundation
 import SwiftData
 
+struct BibleBook: Codable, Hashable, Identifiable {
+    var id: String { abbrev }
+    let abbrev: String
+    let name: String
+    let testament: String
+    let chapters: [[String]]
+
+    var chapterCount: Int { chapters.count }
+
+    func verses(inChapter chapter: Int) -> [BibleVerse] {
+        guard chapter >= 1 && chapter <= chapters.count else { return [] }
+        let theme = abs(name.hashValue) % 8
+        let category = BibleBook.defaultCategory(for: name, testament: testament)
+        return chapters[chapter - 1].enumerated().map { index, text in
+            BibleVerse(
+                id: "\(abbrev)-\(chapter)-\(index + 1)",
+                book: name,
+                chapter: chapter,
+                verse: index + 1,
+                testament: testament,
+                category: category,
+                translation: "KJV",
+                text: text,
+                themeIndex: theme
+            )
+        }
+    }
+
+    static func defaultCategory(for book: String, testament: String) -> String {
+        switch book {
+        case "Psalms", "Song of Solomon": return "Praise"
+        case "Proverbs", "Ecclesiastes", "James": return "Wisdom"
+        case "Isaiah", "Jeremiah", "Revelation", "Romans": return "Hope"
+        case "John", "1 John", "1 Corinthians", "Galatians": return "Love"
+        case "Joshua", "Ephesians", "Philippians", "2 Timothy": return "Strength"
+        case "Matthew", "Mark", "Luke", "Hebrews": return "Faith"
+        default: return testament == "Old" ? "Guidance" : "Peace"
+        }
+    }
+}
+
 struct BibleVerse: Codable, Hashable, Identifiable {
     let id: String
     let book: String

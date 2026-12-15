@@ -13,14 +13,19 @@ final class SpeechListeningController: ObservableObject {
     @Published var lockedMatch: VerseMatch?
     @Published var errorMessage: String?
 
-    private let matcher = VerseMatcher()
+    private let library: BibleLibrary
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private let synthesizer = AVSpeechSynthesizer()
     private var demoTask: Task<Void, Never>?
 
     var autoStopOnMatch = true
+
+    init(library: BibleLibrary = .shared) {
+        self.library = library
+    }
 
     func toggleListening() {
         if isListening {
@@ -50,20 +55,18 @@ final class SpeechListeningController: ObservableObject {
         }
 
         guard let recognizer = speechRecognizer, recognizer.isAvailable else {
-            errorMessage = "Speech recognizer is currently unavailable on this device. Try Demo Listen or Type a Phrase."
+            errorMessage = "Speech recognizer is currently unavailable. Try Demo Listen or Type a Phrase."
             return
         }
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
-            if recognizer.supportsOnDeviceRecognition {
-                request.requiresOnDeviceRecognition = true
-            }
+            request.addsPunctuation = false
             self.recognitionRequest = request
 
             let inputNode = audioEngine.inputNode
@@ -91,7 +94,11 @@ final class SpeechListeningController: ObservableObject {
                     }
                     if let error {
                         if self.isListening && self.lockedMatch == nil {
-                            self.errorMessage = error.localizedDescription
+                            if let fallback = self.liveMatches.first {
+                                self.lockedMatch = fallback
+                            } else {
+                                self.errorMessage = error.localizedDescription
+                            }
                             self.stopListening()
                         }
                     }
@@ -103,7 +110,22 @@ final class SpeechListeningController: ObservableObject {
         }
     }
 
-    /// Simulates a live spoken verse stream — ideal for iOS Simulator or quick demos.
+    /// Speaks a verse aloud via AVSpeechSynthesizer so you can test Mazash's audio flow live.
+    func speakTestVerse(_ text: String) {
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
+        try? session.setActive(true)
+
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = 0.48
+        synthesizer.speak(utterance)
+    }
+
+    /// Simulates a live spoken verse stream — ideal for quick testing anywhere.
     func startDemoListen(sample: (label: String, spoken: String)? = nil) {
         stopListening()
         errorMessage = nil
@@ -124,7 +146,7 @@ final class SpeechListeningController: ObservableObject {
                 self.audioLevel = Float.random(in: 0.35...0.95)
                 self.handleIncomingTranscript(accumulated.joined(separator: " "))
                 if self.lockedMatch != nil { break }
-                try? await Task.sleep(for: .milliseconds(260))
+                try? await Task.sleep(for: .milliseconds(240))
             }
             if !Task.isCancelled && self.lockedMatch == nil, let top = self.liveMatches.first {
                 self.lockedMatch = top
@@ -134,7 +156,7 @@ final class SpeechListeningController: ObservableObject {
     }
 
     func identifyManualText(_ query: String) -> [VerseMatch] {
-        let matches = matcher.match(query, limit: 5, minConfidence: 0.25)
+        let matches = library.matcher.match(query, limit: 5, minConfidence: 0.25)
         self.transcript = query
         self.liveMatches = matches
         if let top = matches.first {
@@ -163,10 +185,10 @@ final class SpeechListeningController: ObservableObject {
 
     private func handleIncomingTranscript(_ spoken: String) {
         transcript = spoken
-        let matches = matcher.match(spoken, limit: 4, minConfidence: 0.30)
+        let matches = library.matcher.match(spoken, limit: 4, minConfidence: 0.30)
         liveMatches = matches
 
-        if autoStopOnMatch, let best = matches.first, matcher.shouldAutoLock(best, spokenText: spoken) {
+        if autoStopOnMatch, let best = matches.first, library.matcher.shouldAutoLock(best, spokenText: spoken) {
             lockedMatch = best
             stopListening()
         }
