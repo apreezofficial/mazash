@@ -1,0 +1,43 @@
+name: Mazash
+options:
+  deploymentTarget:
+    iOS: '17.0'
+targets:
+  Mazash:
+    type: application
+    platform: iOS
+    sources:
+      - path: Mazash
+        excludes:
+          - '**/*.md'
+    info:
+      path: Generated/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: Mazash listens to spoken Scripture around you to identify Bible verses in real time.
+        NSSpeechRecognitionUsageDescription: Mazash transcribes spoken words on-device to match them against Bible verses.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mazash.app
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: '5.9'
+        INFOPLIST_KEY_CFBundleDisplayName: Mazash
+  MazashTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MazashTests
+    dependencies:
+      - target: Mazash
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: '5.9'
+schemes:
+  Mazash:
+    build:
+      targets:
+        Mazash: all
+    test:
+      targets:
+        - MazashTests
