@@ -63,6 +63,7 @@ struct VerseMatch: Identifiable, Hashable {
     let verse: BibleVerse
     let confidence: Double
     let matchedQuery: String
+    var aiExplanation: String? = nil
 
     var confidencePercent: Int {
         Int((min(max(confidence, 0), 1) * 100).rounded())

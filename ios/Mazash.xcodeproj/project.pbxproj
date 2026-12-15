@@ -15,6 +15,7 @@
 		75D6EB0F7BC4BC060CC309BD /* kjv_bible.json in Resources */ = {isa = PBXBuildFile; fileRef = A0504446634CBCD61AD90B11 /* kjv_bible.json */; };
 		844F4F348437E270B297A22F /* MazashTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E18999195E2043BD602F81C /* MazashTheme.swift */; };
 		850C8A69A47C7128AD113022 /* MazashApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A156280B03F875099D98164 /* MazashApp.swift */; };
+		9C18F0E72861F450289DE08D /* AIVerseReasoner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1162CF1FE5AAC0B276C70A /* AIVerseReasoner.swift */; };
 		A8F225D15EFE870BD7C0E11E /* VerseMatchSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3AA8128FBA3D6589896527 /* VerseMatchSheet.swift */; };
 		AA538BBCA81570543E746488 /* VerseMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A97BC520135EA548FF935D /* VerseMatcherTests.swift */; };
 		AB1485B51798E00A44AACDAE /* VerseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C23BA863C24B83EC23E56FE /* VerseDetailView.swift */; };
@@ -47,6 +48,7 @@
 		A0504446634CBCD61AD90B11 /* kjv_bible.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = kjv_bible.json; sourceTree = "<group>"; };
 		A76B4F81C08C19C2767A559D /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		AD3AA8128FBA3D6589896527 /* VerseMatchSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseMatchSheet.swift; sourceTree = "<group>"; };
+		BC1162CF1FE5AAC0B276C70A /* AIVerseReasoner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIVerseReasoner.swift; sourceTree = "<group>"; };
 		C5721A5205CB93DB2B493E31 /* verses.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = verses.json; sourceTree = "<group>"; };
 		C9A97BC520135EA548FF935D /* VerseMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseMatcherTests.swift; sourceTree = "<group>"; };
 		CBD2A1D7D1832691680603CC /* Mazash.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Mazash.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -120,6 +122,7 @@
 		CC25D5878370D3AC785E7B08 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				BC1162CF1FE5AAC0B276C70A /* AIVerseReasoner.swift */,
 				D3F695A53AF8E230688309A7 /* BibleAPIService.swift */,
 				5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */,
 				FE2837F2E8E47105CE037880 /* VerseCorpus.swift */,
@@ -244,6 +247,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9C18F0E72861F450289DE08D /* AIVerseReasoner.swift in Sources */,
 				F097C2EF5CFAE65DD958FA97 /* BibleAPIService.swift in Sources */,
 				B735DFDEEA7F9FD2C1E75192 /* BibleVerse.swift in Sources */,
 				E898405BE29F68CE4E2F6ECF /* BrowseView.swift in Sources */,
