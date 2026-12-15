@@ -4,6 +4,7 @@
 # Xcode / Swift
 ios/build/
 ios/build-device/
+ios/build-sim/
 ios/DerivedData/
 *.xcuserdata/
 *.xcscmblueprint
