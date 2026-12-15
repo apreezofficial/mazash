@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Xcode / Swift
+ios/build/
+ios/DerivedData/
+*.xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# Android / Gradle
+android/.gradle/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+*.iml
+*.keystore
+*.jks
