@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import com.mazash.app.data.DemoSample
 import com.mazash.app.data.VerseMatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -16,11 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.random.Random
 
 data class ListeningUiState(
     val isListening: Boolean = false,
-    val isDemoMode: Boolean = false,
     val transcript: String = "",
     val audioLevel: Float = 0f,
     val liveMatches: List<VerseMatch> = emptyList(),
@@ -37,18 +34,18 @@ class SpeechListeningManager(
     val state: StateFlow<ListeningUiState> = _state.asStateFlow()
 
     private var speechRecognizer: SpeechRecognizer? = null
-    private var demoJob: Job? = null
+    private var pauseJob: Job? = null
 
     fun startLiveListening() {
         stopListening()
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             _state.value = ListeningUiState(
-                errorMessage = "Speech recognition is unavailable on this device. Try Demo Listen or Type a Phrase."
+                errorMessage = "Speech recognition is unavailable on this device. Type your verse below."
             )
             return
         }
 
-        _state.value = ListeningUiState(isListening = true, isDemoMode = false)
+        _state.value = ListeningUiState(isListening = true)
 
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         speechRecognizer = recognizer
@@ -105,34 +102,8 @@ class SpeechListeningManager(
         recognizer.startListening(intent)
     }
 
-    fun startDemoListen(sample: DemoSample) {
-        stopListening()
-        _state.value = ListeningUiState(isListening = true, isDemoMode = true)
-
-        val words = sample.spoken.split(" ")
-        demoJob = scope.launch {
-            val buffer = mutableListOf<String>()
-            for (word in words) {
-                buffer.add(word)
-                _state.value = _state.value.copy(audioLevel = Random.nextFloat() * 0.6f + 0.35f)
-                handleTranscript(buffer.joinToString(" "))
-                if (_state.value.lockedMatch != null) break
-                delay(260)
-            }
-            if (_state.value.lockedMatch == null) {
-                val top = _state.value.liveMatches.firstOrNull()
-                _state.value = _state.value.copy(
-                    isListening = false,
-                    isDemoMode = false,
-                    audioLevel = 0f,
-                    lockedMatch = top
-                )
-            }
-        }
-    }
-
     fun identifyManualText(query: String): List<VerseMatch> {
-        val matches = matcher.match(query, limit = 5, minConfidence = 0.25)
+        val matches = matcher.match(query, limit = 5, minConfidence = 0.22)
         _state.value = ListeningUiState(
             transcript = query,
             liveMatches = matches,
@@ -146,28 +117,30 @@ class SpeechListeningManager(
     }
 
     fun stopListening() {
-        demoJob?.cancel()
-        demoJob = null
+        pauseJob?.cancel()
+        pauseJob = null
         speechRecognizer?.stopListening()
         speechRecognizer?.cancel()
         speechRecognizer?.destroy()
         speechRecognizer = null
-        _state.value = _state.value.copy(isListening = false, isDemoMode = false, audioLevel = 0f)
+        _state.value = _state.value.copy(isListening = false, audioLevel = 0f)
     }
 
     private fun handleTranscript(spoken: String) {
-        val matches = matcher.match(spoken, limit = 4, minConfidence = 0.30)
-        val top = matches.firstOrNull()
-        val shouldLock = top != null && matcher.shouldAutoLock(top, spoken)
-
+        val matches = matcher.match(spoken, limit = 4, minConfidence = 0.22)
         _state.value = _state.value.copy(
             transcript = spoken,
-            liveMatches = matches,
-            lockedMatch = if (shouldLock) top else _state.value.lockedMatch
+            liveMatches = matches
         )
 
-        if (shouldLock) {
-            stopListening()
+        pauseJob?.cancel()
+        pauseJob = scope.launch {
+            delay(1650)
+            if (_state.value.isListening) {
+                val top = _state.value.liveMatches.firstOrNull()
+                _state.value = _state.value.copy(lockedMatch = top)
+                stopListening()
+            }
         }
     }
 }

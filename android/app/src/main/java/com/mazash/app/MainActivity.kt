@@ -153,7 +153,6 @@ private fun MazashRoot(
                 0 -> ListenScreen(
                     listeningState = listeningState,
                     history = history,
-                    demoSamples = repository.demoSamples,
                     onTapOrb = {
                         if (listeningState.isListening) {
                             listener.stopListening()
@@ -169,7 +168,6 @@ private fun MazashRoot(
                             }
                         }
                     },
-                    onDemoSample = { sample -> listener.startDemoListen(sample) },
                     onIdentifyManual = { query ->
                         val matches = listener.identifyManualText(query)
                         matches.firstOrNull()?.let {

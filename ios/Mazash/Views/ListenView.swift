@@ -4,13 +4,12 @@ import SwiftData
 struct ListenView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \IdentifiedVerse.identifiedAt, order: .reverse) private var history: [IdentifiedVerse]
-    @ObservedObject private var library = BibleLibrary.shared
     @StateObject private var listener = SpeechListeningController()
 
-    @State private var showTypeSheet = false
-    @State private var manualQuery = ""
+    @State private var textQuery = ""
     @State private var activeMatch: VerseMatch?
     @State private var idlePulse = false
+    @FocusState private var textFieldFocused: Bool
 
     private var streak: Int {
         MazashStats.currentStreak(history.map(\.identifiedAt))
@@ -30,7 +29,7 @@ struct ListenView: View {
                             ? "Thinking with AI..."
                             : (listener.isListening ? "Listening for Scripture..." : "Hear a verse, find it fast.")
                         )
-                            .font(.largeTitle.bold())
+                        .font(.largeTitle.bold())
                         HStack(spacing: 12) {
                             Label("\(history.count) found", systemImage: "sparkles")
                                 .font(.caption.weight(.semibold))
@@ -52,67 +51,64 @@ struct ListenView: View {
                     .foregroundStyle(.black)
                     .background(MazashTheme.heroCard, in: RoundedRectangle(cornerRadius: 24))
 
-                    // Shazam-style Mazash Orb card
-                    VStack(spacing: 22) {
+                    // Shazam-style Mazash Orb + Inline Text Input card
+                    VStack(spacing: 20) {
                         MazashListeningOrb(
                             isListening: listener.isListening,
                             audioLevel: listener.audioLevel,
                             idlePulse: idlePulse
                         ) {
+                            textFieldFocused = false
                             let generator = UIImpactFeedbackGenerator(style: .medium)
                             generator.impactOccurred()
                             listener.toggleListening()
                         }
-                        .padding(.top, 10)
+                        .padding(.top, 8)
 
                         VStack(spacing: 6) {
                             Text(
                                 listener.isThinkingWithAI
                                 ? "Thinking with AI..."
-                                : (listener.isListening ? (listener.isDemoMode ? "Demo listening..." : "Pause when done, or tap") : "Tap to Mazash")
+                                : (listener.isListening ? "Pause when done, or tap" : "Tap to Mazash")
                             )
-                                .font(.title3.bold())
+                            .font(.title3.bold())
                             Text(
                                 listener.isThinkingWithAI
                                 ? "Finding the Scripture story or verse you described."
                                 : (listener.isListening
                                    ? "Keep speaking — Mazash waits for you to pause."
-                                   : "Quote a verse or describe what happened, across multiple Bible versions.")
+                                   : "Speak a verse, or type a phrase or Bible story below.")
                             )
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
                         }
 
-                        // Quick actions
-                        HStack(spacing: 12) {
+                        // Inline text input bar so you can type or tweak a verse anytime
+                        HStack(spacing: 10) {
+                            TextField("Type a verse, phrase, or story…", text: $textQuery)
+                                .textInputAutocapitalization(.sentences)
+                                .submitLabel(.search)
+                                .focused($textFieldFocused)
+                                .onSubmit { submitTextQuery() }
+
                             Button {
-                                manualQuery = ""
-                                showTypeSheet = true
+                                submitTextQuery()
                             } label: {
-                                Label("Type phrase", systemImage: "text.magnifyingglass")
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(MazashTheme.cardElevated, in: RoundedRectangle(cornerRadius: 14))
+                                Image(systemName: "arrow.up.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(
+                                        textQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                        ? Color.secondary
+                                        : MazashTheme.accent
+                                    )
                             }
                             .buttonStyle(.plain)
-
-                            Menu {
-                                ForEach(VerseCorpus.demoSamples, id: \.label) { sample in
-                                    Button(sample.label) {
-                                        listener.startDemoListen(sample: sample)
-                                    }
-                                }
-                            } label: {
-                                Label("Demo listen", systemImage: "waveform.badge.mic")
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(MazashTheme.accent.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
-                                    .foregroundStyle(MazashTheme.accent)
-                            }
+                            .disabled(textQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || listener.isThinkingWithAI)
                         }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(MazashTheme.cardElevated, in: RoundedRectangle(cornerRadius: 14))
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity)
@@ -144,7 +140,14 @@ struct ListenView: View {
                                         .font(.caption.weight(.bold))
                                         .foregroundStyle(.secondary)
                                     Spacer()
-                                    if let top = listener.liveMatches.first {
+                                    if !listener.isListening {
+                                        Button("Edit text") {
+                                            textQuery = listener.transcript
+                                            textFieldFocused = true
+                                        }
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(MazashTheme.accent)
+                                    } else if let top = listener.liveMatches.first {
                                         Text("\(top.verse.reference) · \(top.confidencePercent)%")
                                             .font(.caption.weight(.semibold))
                                             .foregroundStyle(MazashTheme.accent)
@@ -224,15 +227,18 @@ struct ListenView: View {
                     }
                 )
             }
-            .sheet(isPresented: $showTypeSheet) {
-                TypeToIdentifySheet(query: $manualQuery) { query in
-                    Task {
-                        let results = await listener.identifyManualText(query)
-                        if let first = results.first {
-                            presentMatch(first)
-                        }
-                    }
-                }
+        }
+    }
+
+    private func submitTextQuery() {
+        let trimmed = textQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        textFieldFocused = false
+        Task {
+            let results = await listener.identifyManualText(trimmed)
+            if let first = results.first {
+                textQuery = ""
+                presentMatch(first)
             }
         }
     }
@@ -306,56 +312,5 @@ struct MazashListeningOrb: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isListening ? "Stop listening" : "Tap to identify Bible verse")
-    }
-}
-
-struct TypeToIdentifySheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var library = BibleLibrary.shared
-    @Binding var query: String
-    let onIdentify: (String) -> Void
-    @State private var noMatchFound = false
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Type a phrase, story, or reference")
-                    .font(.title2.bold())
-                Text("Enter a few words you heard, describe a Bible story, or type a reference like “John 3:16”.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-                TextField("e.g. The Lord is my shepherd, or man swallowed by a big fish...", text: $query, axis: .vertical)
-                    .lineLimit(3...6)
-                    .padding(14)
-                    .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 14))
-
-                Button {
-                    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty else { return }
-                    dismiss()
-                    onIdentify(trimmed)
-                } label: {
-                    Text("Identify Verse")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(MazashTheme.accent, in: RoundedRectangle(cornerRadius: 16))
-                        .foregroundStyle(.white)
-                }
-                .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                Spacer()
-            }
-            .padding(20)
-            .background(MazashTheme.canvas)
-            .navigationTitle("Type to Mazash")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-            }
-        }
     }
 }

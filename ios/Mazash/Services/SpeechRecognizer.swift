@@ -6,7 +6,6 @@ import Combine
 @MainActor
 final class SpeechListeningController: ObservableObject {
     @Published var isListening = false
-    @Published var isDemoMode = false
     @Published var isThinkingWithAI = false
     @Published var transcript = ""
     @Published var audioLevel: Float = 0.0
@@ -19,11 +18,9 @@ final class SpeechListeningController: ObservableObject {
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private let speechRecognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-    private var demoTask: Task<Void, Never>?
     private var pauseTimerTask: Task<Void, Never>?
 
-    /// Waits for this duration of silence after your last spoken word before locking in,
-    /// so Mazash never interrupts you mid-sentence.
+    /// Waits for 1.65s of silence after your last spoken word before locking in.
     private let pauseDelayMilliseconds: UInt64 = 1_650
 
     private static let bibleContextualStrings: [String] = [
@@ -31,9 +28,9 @@ final class SpeechListeningController: ObservableObject {
         "Proverbs", "Ecclesiastes", "Isaiah", "Jeremiah", "Ezekiel", "Daniel",
         "Matthew", "Luke", "John", "Romans", "Corinthians", "Galatians", "Ephesians",
         "Philippians", "Colossians", "Thessalonians", "Timothy", "Hebrews", "Revelation",
-        "shepherd", "begotten", "whosoever", "everlasting", "righteousness", "strengtheneth",
-        "strengthens", "tribulation", "salvation", "deliverance", "commandments", "hallelujah",
-        "Christ", "Lord", "Messiah", "Jerusalem", "Galilee", "Pharisees", "apostle",
+        "path", "paths", "lamp", "feet", "shepherd", "begotten", "whosoever",
+        "everlasting", "righteousness", "strengtheneth", "strengthens", "tribulation",
+        "salvation", "deliverance", "commandments", "hallelujah", "Christ", "Lord",
         "Goliath", "Jonah", "Lazarus", "Zacchaeus", "Samaritan", "Pentecost"
     ]
 
@@ -59,18 +56,18 @@ final class SpeechListeningController: ObservableObject {
 
         let speechStatus = await requestSpeechAuthorization()
         guard speechStatus == .authorized else {
-            errorMessage = "Speech recognition permission is required. Enable it in Settings or try Demo listen."
+            errorMessage = "Speech recognition permission is required. Enable it in Settings or type below."
             return
         }
 
         let micAllowed = await requestMicAuthorization()
         guard micAllowed else {
-            errorMessage = "Microphone permission is required. Enable it in Settings or try Demo listen."
+            errorMessage = "Microphone permission is required. Enable it in Settings or type below."
             return
         }
 
         guard let recognizer = speechRecognizer, recognizer.isAvailable else {
-            errorMessage = "Speech recognizer is currently unavailable. Try Demo listen or Type phrase."
+            errorMessage = "Speech recognizer is currently unavailable. You can type your verse or story below."
             return
         }
 
@@ -100,7 +97,6 @@ final class SpeechListeningController: ObservableObject {
             audioEngine.prepare()
             try audioEngine.start()
             isListening = true
-            isDemoMode = false
 
             recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
                 Task { @MainActor [weak self] in
@@ -127,49 +123,23 @@ final class SpeechListeningController: ObservableObject {
         }
     }
 
-    func startDemoListen(sample: (label: String, spoken: String)? = nil) {
-        stopListening()
-        errorMessage = nil
-        lockedMatch = nil
-        liveMatches = []
-        transcript = ""
-        isThinkingWithAI = false
-        isListening = true
-        isDemoMode = true
-
-        let chosen = sample ?? VerseCorpus.demoSamples.randomElement()!
-        let words = chosen.spoken.split(separator: " ").map(String.init)
-
-        demoTask = Task {
-            var accumulated: [String] = []
-            for word in words {
-                if Task.isCancelled { break }
-                accumulated.append(word)
-                self.audioLevel = Float.random(in: 0.35...0.95)
-                self.handleIncomingTranscript(accumulated.joined(separator: " "), isFinal: false)
-                try? await Task.sleep(for: .milliseconds(220))
-            }
-            if !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(450))
-                self.finishAndResolve()
-            }
-        }
-    }
-
     func identifyManualText(_ query: String) async -> [VerseMatch] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
+        stopListening()
+        errorMessage = nil
         self.transcript = trimmed
 
-        let matches = library.matcher.match(trimmed, limit: 5, minConfidence: 0.25)
+        let matches = library.matcher.match(trimmed, limit: 5, minConfidence: 0.22)
         self.liveMatches = matches
 
-        if let top = matches.first, top.confidence >= 0.58 {
+        // Trust direct verse matching first so typos/voice slips don't trigger unrelated AI guesses
+        if let top = matches.first, top.confidence >= 0.44 {
             self.lockedMatch = top
             return matches
         }
 
-        // If direct quote match wasn't strong, ask AI to reason about the story/event
+        // No direct quote match -> think with AI about the story or event
         isThinkingWithAI = true
         let aiResult = await AIVerseReasoner.think(about: trimmed, library: library)
         isThinkingWithAI = false
@@ -181,13 +151,13 @@ final class SpeechListeningController: ObservableObject {
         } else if let fallback = matches.first {
             self.lockedMatch = fallback
             return matches
+        } else {
+            self.errorMessage = "No close verse found for “\(trimmed)”. Try adding a few more words."
+            return []
         }
-        return []
     }
 
     func stopListening() {
-        demoTask?.cancel()
-        demoTask = nil
         pauseTimerTask?.cancel()
         pauseTimerTask = nil
 
@@ -201,7 +171,6 @@ final class SpeechListeningController: ObservableObject {
         recognitionTask = nil
 
         isListening = false
-        isDemoMode = false
         audioLevel = 0.0
     }
 
@@ -212,7 +181,6 @@ final class SpeechListeningController: ObservableObject {
         transcript = trimmed
         liveMatches = library.matcher.match(trimmed, limit: 4, minConfidence: 0.22)
 
-        // Never cut the user off mid-sentence: reset a 1.65s pause timer on every new word.
         pauseTimerTask?.cancel()
         if isFinal {
             finishAndResolve()
@@ -225,19 +193,19 @@ final class SpeechListeningController: ObservableObject {
         }
     }
 
-    /// Called once the user pauses or taps to finish speaking.
-    /// Uses direct verse match if confident; otherwise hands off to AI to think about the story/event.
     private func finishAndResolve() {
         let spoken = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         stopListening()
         guard !spoken.isEmpty else { return }
 
-        if let best = liveMatches.first, best.confidence >= 0.62 {
+        // Trust direct verse match whenever confidence >= 0.44 (prevents AI from overriding
+        // a valid verse just because of a minor speech-to-text slip like "part" vs "path").
+        if let best = liveMatches.first, best.confidence >= 0.44 {
             lockedMatch = best
             return
         }
 
-        // Direct quote wasn't a strong hit -> think with AI (stories, events, paraphrased ideas)
+        // Only use AI reasoning when the user described an event/story rather than quoting a verse
         Task {
             self.isThinkingWithAI = true
             let aiResult = await AIVerseReasoner.think(about: spoken, library: self.library)
@@ -249,7 +217,7 @@ final class SpeechListeningController: ObservableObject {
             } else if let fallback = self.liveMatches.first {
                 self.lockedMatch = fallback
             } else {
-                self.errorMessage = "Couldn't pinpoint that verse yet. Try saying a little more about the verse or story."
+                self.errorMessage = "Couldn't pinpoint that verse yet. Try editing the text below or saying a bit more."
             }
         }
     }

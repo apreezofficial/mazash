@@ -7,8 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class DemoSample(val label: String, val spoken: String)
-
 class VerseRepository(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("mazash_store", Context.MODE_PRIVATE)
@@ -25,14 +23,6 @@ class VerseRepository(context: Context) {
 
     private val _history = MutableStateFlow(loadHistory())
     val history: StateFlow<List<IdentifiedVerseRecord>> = _history.asStateFlow()
-
-    val demoSamples: List<DemoSample> = listOf(
-        DemoSample("Sermon clip · Psalm 23:1", "The Lord is my shepherd I shall not want"),
-        DemoSample("Worship clip · John 3:16", "For God so loved the world that he gave his only begotten son"),
-        DemoSample("Encouragement · Philippians 4:13", "I can do all things through Christ who strengthens me"),
-        DemoSample("Devotional · Jeremiah 29:11", "For I know the thoughts that I think toward you thoughts of peace"),
-        DemoSample("Prayer · Isaiah 40:31", "They that wait upon the Lord shall renew their strength and mount up with wings as eagles")
-    )
 
     fun recordMatch(match: VerseMatch, saved: Boolean = false): IdentifiedVerseRecord {
         val record = IdentifiedVerseRecord.fromMatch(match, isSaved = saved)

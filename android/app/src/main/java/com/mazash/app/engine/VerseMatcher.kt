@@ -121,7 +121,17 @@ class VerseMatcher(verses: List<BibleVerse>) {
                 for (docIdx in docs) {
                     candidateScores[docIdx] = (candidateScores[docIdx] ?: 0.0) + weight
                 }
-            } else {
+            }
+            val alts = confusables[token]
+            if (alts != null) {
+                for (alt in alts) {
+                    val altDocs = invertedIndex[alt] ?: continue
+                    val weight = (idf[alt] ?: 1.2) * 0.90
+                    for (docIdx in altDocs) {
+                        candidateScores[docIdx] = (candidateScores[docIdx] ?: 0.0) + weight
+                    }
+                }
+            } else if (docs == null) {
                 val code = soundex(token)
                 val phoneticDocs = if (code != null) phoneticIndex[code] else null
                 if (phoneticDocs != null) {
@@ -180,6 +190,7 @@ class VerseMatcher(verses: List<BibleVerse>) {
             val code = soundex(token)
             when {
                 token in effectiveVerse -> matchedWeight += w
+                confusables[token]?.any { it in effectiveVerse } == true -> matchedWeight += w * 0.92
                 token.length >= 4 && effectiveVerse.any { isFuzzyEqual(token, it) } -> matchedWeight += w * 0.88
                 code != null && code in entry.phoneticTokens -> matchedWeight += w * 0.76
             }
@@ -306,6 +317,22 @@ class VerseMatcher(verses: List<BibleVerse>) {
             "he", "him", "his", "she", "her", "they", "them", "their", "as", "not",
             "unto", "upon", "shall", "will", "all", "who", "which", "have", "has",
             "um", "uh", "like", "just", "so", "okay", "ok", "yeah", "well"
+        )
+
+        private val confusables = mapOf(
+            "part" to listOf("path"), "pass" to listOf("path"), "past" to listOf("path"),
+            "pat" to listOf("path"), "path" to listOf("part"),
+            "law" to listOf("lord"), "laud" to listOf("lord"), "load" to listOf("lord"),
+            "fate" to listOf("faith"), "face" to listOf("faith"),
+            "piece" to listOf("peace"), "peas" to listOf("peace"),
+            "hart" to listOf("heart"), "hard" to listOf("heart"), "hurt" to listOf("heart"),
+            "work" to listOf("walk"), "walk" to listOf("work"),
+            "graze" to listOf("grace"), "grass" to listOf("grace"),
+            "fresh" to listOf("flesh"), "bread" to listOf("breath"),
+            "true" to listOf("truth"), "straight" to listOf("strength"), "thrust" to listOf("trust"),
+            "some" to listOf("psalm", "psalms"), "shepard" to listOf("shepherd"),
+            "life" to listOf("light"), "lite" to listOf("light"),
+            "world" to listOf("word"), "word" to listOf("world")
         )
 
         private val synonymMap = mapOf(

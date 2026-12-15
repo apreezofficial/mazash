@@ -67,7 +67,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mazash.app.data.DemoSample
 import com.mazash.app.data.IdentifiedVerseRecord
 import com.mazash.app.data.MazashStats
 import com.mazash.app.data.VerseMatch
@@ -81,9 +80,7 @@ import java.time.format.DateTimeFormatter
 fun ListenScreen(
     listeningState: ListeningUiState,
     history: List<IdentifiedVerseRecord>,
-    demoSamples: List<DemoSample>,
     onTapOrb: () -> Unit,
-    onDemoSample: (DemoSample) -> Unit,
     onIdentifyManual: (String) -> Unit,
     onSelectCandidate: (VerseMatch) -> Unit,
     onOpenRecord: (IdentifiedVerseRecord) -> Unit,
@@ -92,9 +89,7 @@ fun ListenScreen(
     onDismissSheet: () -> Unit,
     onToggleSaveSheet: (VerseMatch) -> Unit
 ) {
-    var showTypeDialog by remember { mutableStateOf(false) }
     var manualQuery by remember { mutableStateOf("") }
-    var showDemoMenu by remember { mutableStateOf(false) }
 
     val streak = remember(history) {
         MazashStats.currentStreak(history.map { it.identifiedAtMillis })
@@ -198,11 +193,7 @@ fun ListenScreen(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = when {
-                        listeningState.isDemoMode -> "Demo listening..."
-                        listeningState.isListening -> "Tap to stop"
-                        else -> "Tap to Mazash"
-                    },
+                    text = if (listeningState.isListening) "Pause when done, or tap" else "Tap to Mazash",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MazashColors.TextPrimary
@@ -210,9 +201,9 @@ fun ListenScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (listeningState.isListening) {
-                        "Speak or hold your phone near a sermon, reading, or worship song."
+                        "Keep speaking — Mazash waits for you to pause."
                     } else {
-                        "Instant on-device Bible verse recognition."
+                        "Speak a verse, or type a phrase or Bible story below."
                     },
                     fontSize = 14.sp,
                     color = MazashColors.TextSecondary,
@@ -222,70 +213,29 @@ fun ListenScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    onClick = {
-                        manualQuery = ""
-                        showTypeDialog = true
-                    },
-                    color = MazashColors.CardElevated,
+                OutlinedTextField(
+                    value = manualQuery,
+                    onValueChange = { manualQuery = it },
+                    placeholder = { Text("Type a verse, phrase, or story…") },
+                    singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        val trimmed = manualQuery.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onIdentifyManual(trimmed)
+                            manualQuery = ""
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MazashColors.Accent),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Type phrase", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                Box(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        onClick = { showDemoMenu = true },
-                        color = MazashColors.Accent.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Mic,
-                                contentDescription = null,
-                                tint = MazashColors.Accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Demo listen",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MazashColors.Accent
-                            )
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = showDemoMenu,
-                        onDismissRequest = { showDemoMenu = false }
-                    ) {
-                        demoSamples.forEach { sample ->
-                            DropdownMenuItem(
-                                text = { Text(sample.label) },
-                                onClick = {
-                                    showDemoMenu = false
-                                    onDemoSample(sample)
-                                }
-                            )
-                        }
-                    }
+                    Text("Find")
                 }
             }
         }
@@ -372,48 +322,6 @@ fun ListenScreen(
                 IdentifiedVerseCard(record = record, onClick = { onOpenRecord(record) })
             }
         }
-    }
-
-    if (showTypeDialog) {
-        AlertDialog(
-            onDismissRequest = { showTypeDialog = false },
-            title = { Text("Type to Mazash") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Enter a few words you heard or a reference like John 3:16.",
-                        fontSize = 13.sp,
-                        color = MazashColors.TextSecondary
-                    )
-                    OutlinedTextField(
-                        value = manualQuery,
-                        onValueChange = { manualQuery = it },
-                        placeholder = { Text("The Lord is my shepherd...") },
-                        minLines = 2,
-                        maxLines = 4
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = manualQuery.trim()
-                        if (trimmed.isNotEmpty()) {
-                            showTypeDialog = false
-                            onIdentifyManual(trimmed)
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MazashColors.Accent)
-                ) {
-                    Text("Identify")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTypeDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
     }
 
     if (activeSheetMatch != null) {

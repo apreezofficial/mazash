@@ -127,17 +127,17 @@ enum AIVerseReasoner {
             }
         }
 
-        // Also scan for any "Book Chapter:Verse" pattern in the reply
-        let candidateRef = refLine ?? extractReference(from: body)
-        guard let ref = candidateRef,
-              let resolved = library.matcher.match(ref, limit: 1, minConfidence: 0.5).first else {
+        // Strict validation: only accept an explicit "REF:" line so error pages or chatty replies
+        // never hallucinate random verses.
+        guard let ref = refLine,
+              let resolved = library.matcher.match(ref, limit: 1, minConfidence: 0.85).first else {
             return nil
         }
 
-        let reason = whyLine ?? "Identified by AI from your description."
+        let reason = (whyLine?.isEmpty == false ? whyLine! : "Matched from your story description.")
         let match = VerseMatch(
             verse: resolved.verse,
-            confidence: 0.88,
+            confidence: 0.86,
             matchedQuery: description,
             aiExplanation: reason
         )

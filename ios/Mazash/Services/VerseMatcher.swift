@@ -140,8 +140,17 @@ final class VerseMatcher {
                 for docIdx in docs {
                     candidateScores[docIdx, default: 0.0] += weight
                 }
-            } else if let code = Self.soundex(token), let phoneticDocs = phoneticIndex[code] {
-                // Phonetic Soundex fallback catches accent/homophone ASR slips ("fate"->"faith", "graze"->"grace", "shepard"->"shepherd")
+            }
+            if let alts = Self.confusables[token] {
+                for alt in alts {
+                    if let altDocs = invertedIndex[alt] {
+                        let weight = (idf[alt] ?? 1.2) * 0.90
+                        for docIdx in altDocs {
+                            candidateScores[docIdx, default: 0.0] += weight
+                        }
+                    }
+                }
+            } else if invertedIndex[token] == nil, let code = Self.soundex(token), let phoneticDocs = phoneticIndex[code] {
                 let cap = min(phoneticDocs.count, 350)
                 for i in 0..<cap {
                     let docIdx = phoneticDocs[i]
@@ -208,6 +217,8 @@ final class VerseMatcher {
             totalQueryWeight += w
             if effectiveVerse.contains(token) {
                 matchedWeight += w
+            } else if let alts = Self.confusables[token], alts.contains(where: { effectiveVerse.contains($0) }) {
+                matchedWeight += w * 0.92
             } else if token.count >= 4 && effectiveVerse.contains(where: { Self.isFuzzyEqual(token, $0) }) {
                 matchedWeight += w * 0.88
             } else if let code = Self.soundex(token), entry.phoneticTokens.contains(code) {
@@ -357,6 +368,42 @@ final class VerseMatcher {
         "he", "him", "his", "she", "her", "they", "them", "their", "as", "not",
         "unto", "upon", "shall", "will", "all", "who", "which", "have", "has",
         "um", "uh", "like", "just", "so", "okay", "ok", "yeah", "well"
+    ]
+
+    /// Common accent & speech-to-text confusable words (e.g. "path" heard as "part", "lord" as "law").
+    private static let confusables: [String: [String]] = [
+        "part": ["path"],
+        "pass": ["path"],
+        "past": ["path"],
+        "pat": ["path"],
+        "path": ["part"],
+        "law": ["lord"],
+        "laud": ["lord"],
+        "load": ["lord"],
+        "fate": ["faith"],
+        "face": ["faith"],
+        "piece": ["peace"],
+        "peas": ["peace"],
+        "hart": ["heart"],
+        "hard": ["heart"],
+        "hurt": ["heart"],
+        "work": ["walk"],
+        "walk": ["work"],
+        "graze": ["grace"],
+        "grass": ["grace"],
+        "fresh": ["flesh"],
+        "bread": ["breath"],
+        "true": ["truth"],
+        "straight": ["strength"],
+        "thrust": ["trust"],
+        "some": ["psalm", "psalms"],
+        "sam": ["psalm", "psalms"],
+        "shepard": ["shepherd"],
+        "shephard": ["shepherd"],
+        "life": ["light"],
+        "lite": ["light"],
+        "world": ["word"],
+        "word": ["world"]
     ]
 
     private static let synonymMap: [String: String] = [
