@@ -203,7 +203,7 @@ fun BrowseScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search all 31,102 verses or references") },
+            placeholder = { Text("Search verses, stories, or references") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),

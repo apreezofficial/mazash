@@ -168,7 +168,7 @@ fun ListenScreen(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "Offline KJV",
+                    text = "KJV · WEB · BBE · ASV",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MazashColors.TextOnHero,

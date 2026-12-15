@@ -25,7 +25,11 @@ struct ListenView: View {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month().day()))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Text(listener.isListening ? "Listening for Scripture..." : "Hear a verse, find it fast.")
+                        Text(
+                            listener.isThinkingWithAI
+                            ? "Thinking with AI..."
+                            : (listener.isListening ? "Listening for Scripture..." : "Hear a verse, find it fast.")
+                        )
                             .font(.largeTitle.bold())
                         HStack(spacing: 12) {
                             Label("\(history.count) found", systemImage: "sparkles")
@@ -36,7 +40,7 @@ struct ListenView: View {
                                     .foregroundStyle(.orange)
                             }
                             Spacer()
-                            Text(library.isFullBibleReady ? "\(library.verses.count.formatted()) KJV" : "Loading Bible…")
+                            Text("KJV · WEB · BBE · ASV")
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
@@ -62,11 +66,19 @@ struct ListenView: View {
                         .padding(.top, 10)
 
                         VStack(spacing: 6) {
-                            Text(listener.isListening ? (listener.isDemoMode ? "Demo listening..." : "Tap to stop") : "Tap to Mazash")
+                            Text(
+                                listener.isThinkingWithAI
+                                ? "Thinking with AI..."
+                                : (listener.isListening ? (listener.isDemoMode ? "Demo listening..." : "Pause when done, or tap") : "Tap to Mazash")
+                            )
                                 .font(.title3.bold())
-                            Text(listener.isListening
-                                 ? "Speak or hold your phone near a sermon, reading, or worship song."
-                                 : "Searches all 31,102 Bible verses offline in milliseconds.")
+                            Text(
+                                listener.isThinkingWithAI
+                                ? "Finding the Scripture story or verse you described."
+                                : (listener.isListening
+                                   ? "Keep speaking — Mazash waits for you to pause."
+                                   : "Quote a verse or describe what happened, across multiple Bible versions.")
+                            )
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -107,9 +119,22 @@ struct ListenView: View {
                     .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 24))
 
                     // Live transcript & candidate card
-                    if !listener.transcript.isEmpty || listener.errorMessage != nil {
+                    if listener.isThinkingWithAI || !listener.transcript.isEmpty || listener.errorMessage != nil {
                         VStack(alignment: .leading, spacing: 10) {
-                            if let error = listener.errorMessage {
+                            if listener.isThinkingWithAI {
+                                HStack(spacing: 10) {
+                                    ProgressView()
+                                        .tint(MazashTheme.accent)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Thinking with AI…")
+                                            .font(.subheadline.bold())
+                                        Text("“\(listener.transcript)”")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                    }
+                                }
+                            } else if let error = listener.errorMessage {
                                 Label(error, systemImage: "exclamationmark.triangle.fill")
                                     .font(.subheadline)
                                     .foregroundStyle(.orange)
@@ -201,9 +226,11 @@ struct ListenView: View {
             }
             .sheet(isPresented: $showTypeSheet) {
                 TypeToIdentifySheet(query: $manualQuery) { query in
-                    let results = listener.identifyManualText(query)
-                    if let first = results.first {
-                        presentMatch(first)
+                    Task {
+                        let results = await listener.identifyManualText(query)
+                        if let first = results.first {
+                            presentMatch(first)
+                        }
                     }
                 }
             }
@@ -292,32 +319,22 @@ struct TypeToIdentifySheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Type a phrase or reference")
+                Text("Type a phrase, story, or reference")
                     .font(.title2.bold())
-                Text("Enter a few words you heard — even approximate modern wording or a reference like “John 3:16”.")
+                Text("Enter a few words you heard, describe a Bible story, or type a reference like “John 3:16”.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
-                TextField("e.g. The Lord is my shepherd...", text: $query, axis: .vertical)
+                TextField("e.g. The Lord is my shepherd, or man swallowed by a big fish...", text: $query, axis: .vertical)
                     .lineLimit(3...6)
                     .padding(14)
                     .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 14))
 
-                if noMatchFound {
-                    Text("No close verse matched yet. Try adding a couple more words from the verse.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-
                 Button {
                     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty else { return }
-                    if library.matcher.match(trimmed, limit: 1, minConfidence: 0.25).isEmpty {
-                        noMatchFound = true
-                    } else {
-                        dismiss()
-                        onIdentify(trimmed)
-                    }
+                    dismiss()
+                    onIdentify(trimmed)
                 } label: {
                     Text("Identify Verse")
                         .font(.headline)

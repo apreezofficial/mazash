@@ -28,12 +28,12 @@ struct BibleView: View {
                     if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         // Hero header
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("HOLY BIBLE · KJV")
+                            Text("HOLY BIBLE")
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(.secondary)
-                            Text("66 books, all offline.")
+                            Text("66 books, multiple versions.")
                                 .font(.largeTitle.bold())
-                            Text("Read any chapter or search all 31,102 verses instantly.")
+                            Text("Switch seamlessly across KJV, WEB, BBE, and ASV as you read.")
                                 .font(.caption)
                         }
                         .padding(22)
@@ -113,7 +113,7 @@ struct BibleView: View {
             }
             .background(MazashTheme.canvas)
             .navigationTitle("Bible")
-            .searchable(text: $searchText, prompt: "Search all 31,102 verses or references")
+            .searchable(text: $searchText, prompt: "Search verses, stories, or references")
             .sheet(item: $selectedMatch) { match in
                 VerseMatchSheet(match: match, alternates: [], onSelectAlternate: { _ in })
             }

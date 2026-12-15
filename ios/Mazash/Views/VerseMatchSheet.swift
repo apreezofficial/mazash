@@ -120,6 +120,19 @@ struct VerseMatchSheet: View {
                         .buttonStyle(.plain)
                     }
 
+                    if let explanation = match.aiExplanation {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("AI REASONING", systemImage: "sparkles")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(MazashTheme.accent)
+                            Text(explanation)
+                                .font(.subheadline)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 16))
+                    }
+
                     if !match.matchedQuery.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Heard")
