@@ -18,7 +18,9 @@ targets:
         NSSpeechRecognitionUsageDescription: Mazash transcribes spoken words on-device to match them against Bible verses.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mazash.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.apreezofficial.mazash
+        DEVELOPMENT_TEAM: Z66HQU72YD
+        CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: '5.9'
         INFOPLIST_KEY_CFBundleDisplayName: Mazash
