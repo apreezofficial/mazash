@@ -8,23 +8,40 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class DemoSample(val label: String, val spoken: String)
+data class TestCallCase(val title: String, val spokenInput: String, val expectedReference: String)
 
 class VerseRepository(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("mazash_store", Context.MODE_PRIVATE)
     private val gson = Gson()
 
-    val corpus: List<BibleVerse> = loadBundledVerses()
+    val books: List<BibleBook> = loadFullBibleBooks()
+    val corpus: List<BibleVerse> = if (books.isNotEmpty()) {
+        books.flatMap { book ->
+            (1..book.chapterCount).flatMap { ch -> book.versesInChapter(ch) }
+        }
+    } else {
+        loadStarterVerses()
+    }
 
     private val _history = MutableStateFlow(loadHistory())
     val history: StateFlow<List<IdentifiedVerseRecord>> = _history.asStateFlow()
 
     val demoSamples: List<DemoSample> = listOf(
-        DemoSample("Sermon clip · Psalm 23", "The Lord is my shepherd I shall not want"),
+        DemoSample("Sermon clip · Psalm 23:1", "The Lord is my shepherd I shall not want"),
         DemoSample("Worship clip · John 3:16", "For God so loved the world that he gave his only begotten son"),
         DemoSample("Encouragement · Philippians 4:13", "I can do all things through Christ who strengthens me"),
         DemoSample("Devotional · Jeremiah 29:11", "For I know the thoughts that I think toward you thoughts of peace"),
         DemoSample("Prayer · Isaiah 40:31", "They that wait upon the Lord shall renew their strength and mount up with wings as eagles")
+    )
+
+    val testCallSuite: List<TestCallCase> = listOf(
+        TestCallCase("Modern phrasing (Phil 4:13)", "I can do all things through Christ who strengthens me", "Philippians 4:13"),
+        TestCallCase("Classic quote (John 3:16)", "For God so loved the world that he gave his only begotten son", "John 3:16"),
+        TestCallCase("ASR typo (Psalm 23:1)", "The Lord is my shepard I shall not want", "Psalms 23:1"),
+        TestCallCase("Direct reference (Rom 8:28)", "Rom 8:28", "Romans 8:28"),
+        TestCallCase("Old Testament (Isa 40:31)", "mount up with wings as eagles they shall run and not be weary", "Isaiah 40:31"),
+        TestCallCase("Short quote (John 11:35)", "Jesus wept", "John 11:35")
     )
 
     fun recordMatch(match: VerseMatch, saved: Boolean = false): IdentifiedVerseRecord {
@@ -75,7 +92,17 @@ class VerseRepository(context: Context) {
         saveHistory(updated)
     }
 
-    private fun loadBundledVerses(): List<BibleVerse> {
+    private fun loadFullBibleBooks(): List<BibleBook> {
+        return try {
+            val json = appContext.assets.open("kjv_bible.json").bufferedReader().use { it.readText() }
+            val type = object : TypeToken<List<BibleBook>>() {}.type
+            gson.fromJson<List<BibleBook>>(json, type) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun loadStarterVerses(): List<BibleVerse> {
         return try {
             val json = appContext.assets.open("verses.json").bufferedReader().use { it.readText() }
             val type = object : TypeToken<List<BibleVerse>>() {}.type

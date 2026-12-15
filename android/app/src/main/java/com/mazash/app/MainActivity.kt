@@ -126,9 +126,9 @@ private fun MazashRoot(
             NavigationBar(containerColor = MazashColors.Canvas) {
                 val tabs = listOf(
                     Triple("Listen", Icons.Default.GraphicEq, 0),
-                    Triple("History", Icons.Default.History, 1),
-                    Triple("Saved", Icons.Default.Bookmark, 2),
-                    Triple("Browse", Icons.Default.MenuBook, 3)
+                    Triple("Bible", Icons.Default.MenuBook, 1),
+                    Triple("History", Icons.Default.History, 2),
+                    Triple("Saved", Icons.Default.Bookmark, 3)
                 )
                 tabs.forEach { (label, icon, idx) ->
                     NavigationBarItem(
@@ -190,23 +190,23 @@ private fun MazashRoot(
                     onToggleSaveSheet = { match -> repository.toggleSavedForVerse(match) }
                 )
 
-                1 -> HistoryScreen(
-                    history = history,
-                    onOpenRecord = { record -> selectedRecordId = record.id }
-                )
-
-                2 -> SavedScreen(
-                    saved = history.filter { it.isSaved },
-                    onOpenRecord = { record -> selectedRecordId = record.id }
-                )
-
-                3 -> BrowseScreen(
-                    corpus = repository.corpus,
+                1 -> BrowseScreen(
+                    books = repository.books,
                     matcher = matcher,
                     onSelectVerse = { match ->
                         activeSheetMatch = match
                         selectedTab = 0
                     }
+                )
+
+                2 -> HistoryScreen(
+                    history = history,
+                    onOpenRecord = { record -> selectedRecordId = record.id }
+                )
+
+                3 -> SavedScreen(
+                    saved = history.filter { it.isSaved },
+                    onOpenRecord = { record -> selectedRecordId = record.id }
                 )
             }
         }

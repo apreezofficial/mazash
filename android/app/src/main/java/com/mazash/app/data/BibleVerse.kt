@@ -4,7 +4,48 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+data class BibleBook(
+    val abbrev: String,
+    val name: String,
+    val testament: String,
+    val chapters: List<List<String>>
+) {
+    val chapterCount: Int get() = chapters.size
+
+    fun versesInChapter(chapter: Int): List<BibleVerse> {
+        if (chapter < 1 || chapter > chapters.size) return emptyList()
+        val theme = abs(name.hashCode()) % 8
+        val category = defaultCategory(name, testament)
+        return chapters[chapter - 1].mapIndexed { index, text ->
+            BibleVerse(
+                id = "$abbrev-$chapter-${index + 1}",
+                book = name,
+                chapter = chapter,
+                verse = index + 1,
+                testament = testament,
+                category = category,
+                translation = "KJV",
+                text = text,
+                themeIndex = theme
+            )
+        }
+    }
+
+    companion object {
+        fun defaultCategory(book: String, testament: String): String = when (book) {
+            "Psalms", "Song of Solomon" -> "Praise"
+            "Proverbs", "Ecclesiastes", "James" -> "Wisdom"
+            "Isaiah", "Jeremiah", "Revelation", "Romans" -> "Hope"
+            "John", "1 John", "1 Corinthians", "Galatians" -> "Love"
+            "Joshua", "Ephesians", "Philippians", "2 Timothy" -> "Strength"
+            "Matthew", "Mark", "Luke", "Hebrews" -> "Faith"
+            else -> if (testament == "Old") "Guidance" else "Peace"
+        }
+    }
+}
 
 data class BibleVerse(
     val id: String,
