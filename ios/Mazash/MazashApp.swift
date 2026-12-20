@@ -9,7 +9,7 @@ struct MazashApp: App {
                 .preferredColorScheme(.dark)
                 .scrollDismissesKeyboard(.interactively)
         }
-        .modelContainer(for: [IdentifiedVerse.self])
+        .modelContainer(for: [IdentifiedVerse.self, SermonNote.self])
     }
 }
 
@@ -24,6 +24,11 @@ struct RootView: View {
             BibleView()
                 .tabItem {
                     Label("Bible", systemImage: "book.fill")
+                }
+
+            SermonNotesView()
+                .tabItem {
+                    Label("Notes", systemImage: "note.text")
                 }
 
             HistoryView()

@@ -5,6 +5,7 @@ struct VerseMatchSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \IdentifiedVerse.identifiedAt, order: .reverse) private var records: [IdentifiedVerse]
+    @Query(sort: \SermonNote.date, order: .reverse) private var sermonNotes: [SermonNote]
 
     let match: VerseMatch
     let alternates: [VerseMatch]
@@ -12,6 +13,7 @@ struct VerseMatchSheet: View {
     var initialTranslation: BibleAPIService.Translation = .kjv
 
     @State private var copied = false
+    @State private var addedToSermonNote = false
     @State private var selectedTranslation: BibleAPIService.Translation = .kjv
     @State private var displayedText: String = ""
     @State private var loadingTranslation = false
@@ -121,6 +123,22 @@ struct VerseMatchSheet: View {
                         .buttonStyle(.plain)
                     }
 
+                    // One-tap add to latest Sermon Note
+                    Button {
+                        addToLatestSermonNote()
+                    } label: {
+                        Label(
+                            addedToSermonNote ? "Added to Sermon Note" : "Add to Sermon Note",
+                            systemImage: addedToSermonNote ? "checkmark.circle.fill" : "note.text.badge.plus"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 14))
+                        .foregroundStyle(addedToSermonNote ? .green : MazashTheme.accent)
+                    }
+                    .buttonStyle(.plain)
+
                     if let explanation = match.aiExplanation {
                         VStack(alignment: .leading, spacing: 6) {
                             Label("AI REASONING", systemImage: "sparkles")
@@ -208,6 +226,31 @@ struct VerseMatchSheet: View {
                 displayedText = fetched
             }
         }
+    }
+
+    private func addToLatestSermonNote() {
+        let targetNote: SermonNote
+        if let latest = sermonNotes.first, Calendar.current.isDateInToday(latest.date) {
+            targetNote = latest
+        } else {
+            let fresh = SermonNote(
+                title: "Sermon — \(Date.now.formatted(date: .abbreviated, time: .omitted))",
+                date: .now
+            )
+            context.insert(fresh)
+            targetNote = fresh
+        }
+
+        if !targetNote.attachedVerses.contains(match.verse.reference) {
+            targetNote.attachedVerses.append(match.verse.reference)
+        }
+        let quoteBlock = "\n\(match.verse.reference) (\(selectedTranslation.label)): “\(activeText)”"
+        if !targetNote.body.contains(match.verse.reference) {
+            targetNote.body = (targetNote.body.trimmingCharacters(in: .whitespacesAndNewlines) + "\n" + quoteBlock)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        try? context.save()
+        addedToSermonNote = true
     }
 
     private func toggleSave() {

@@ -120,6 +120,15 @@ data class IdentifiedVerseRecord(
     }
 }
 
+data class SermonNote(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "",
+    val speaker: String = "",
+    val dateMillis: Long = System.currentTimeMillis(),
+    val body: String = "",
+    val attachedVerses: List<String> = emptyList()
+)
+
 data class DailyCount(
     val date: LocalDate,
     val count: Int

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MenuBook
@@ -42,6 +43,7 @@ import com.mazash.app.ui.screens.BrowseScreen
 import com.mazash.app.ui.screens.HistoryScreen
 import com.mazash.app.ui.screens.ListenScreen
 import com.mazash.app.ui.screens.SavedScreen
+import com.mazash.app.ui.screens.SermonNotesScreen
 import com.mazash.app.ui.screens.VerseDetailScreen
 import com.mazash.app.ui.theme.MazashColors
 import com.mazash.app.ui.theme.MazashTheme
@@ -75,6 +77,7 @@ private fun MazashRoot(
 
     val listeningState by listener.state.collectAsState()
     val history by repository.history.collectAsState()
+    val sermonNotes by repository.sermonNotes.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeSheetMatch by remember { mutableStateOf<VerseMatch?>(null) }
@@ -127,8 +130,9 @@ private fun MazashRoot(
                 val tabs = listOf(
                     Triple("Listen", Icons.Default.GraphicEq, 0),
                     Triple("Bible", Icons.Default.MenuBook, 1),
-                    Triple("History", Icons.Default.History, 2),
-                    Triple("Saved", Icons.Default.Bookmark, 3)
+                    Triple("Notes", Icons.Default.EditNote, 2),
+                    Triple("History", Icons.Default.History, 3),
+                    Triple("Saved", Icons.Default.Bookmark, 4)
                 )
                 tabs.forEach { (label, icon, idx) ->
                     NavigationBarItem(
@@ -197,12 +201,18 @@ private fun MazashRoot(
                     }
                 )
 
-                2 -> HistoryScreen(
+                2 -> SermonNotesScreen(
+                    notes = sermonNotes,
+                    onSaveNote = { repository.saveSermonNote(it) },
+                    onDeleteNote = { repository.deleteSermonNote(it) }
+                )
+
+                3 -> HistoryScreen(
                     history = history,
                     onOpenRecord = { record -> selectedRecordId = record.id }
                 )
 
-                3 -> SavedScreen(
+                4 -> SavedScreen(
                     saved = history.filter { it.isSaved },
                     onOpenRecord = { record -> selectedRecordId = record.id }
                 )

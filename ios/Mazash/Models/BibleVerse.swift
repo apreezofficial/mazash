@@ -130,6 +130,32 @@ final class IdentifiedVerse {
     }
 }
 
+@Model
+final class SermonNote {
+    var title: String
+    var speaker: String
+    var date: Date
+    var body: String
+    var attachedVerses: [String] = []
+    var themeIndex: Int = 0
+
+    init(
+        title: String = "",
+        speaker: String = "",
+        date: Date = .now,
+        body: String = "",
+        attachedVerses: [String] = [],
+        themeIndex: Int = 0
+    ) {
+        self.title = title
+        self.speaker = speaker
+        self.date = date
+        self.body = body
+        self.attachedVerses = attachedVerses
+        self.themeIndex = themeIndex
+    }
+}
+
 enum MazashStats {
     struct DailyCount: Identifiable {
         let day: Date
