@@ -58,6 +58,12 @@ struct BibleVerse: Codable, Hashable, Identifiable {
     }
 }
 
+struct ChapterDestination: Identifiable, Hashable {
+    var id: String { "\(book.id)-\(chapter)" }
+    let book: BibleBook
+    let chapter: Int
+}
+
 struct VerseMatch: Identifiable, Hashable {
     var id: String { verse.id }
     let verse: BibleVerse

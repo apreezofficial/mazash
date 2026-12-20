@@ -8,6 +8,7 @@ struct ListenView: View {
 
     @State private var textQuery = ""
     @State private var activeMatch: VerseMatch?
+    @State private var voiceChapterTarget: ChapterDestination?
     @State private var idlePulse = false
     @FocusState private var textFieldFocused: Bool
 
@@ -86,7 +87,7 @@ struct ListenView: View {
 
                         // Inline text input bar so you can type or tweak a verse anytime
                         HStack(spacing: 10) {
-                            TextField("Type a verse, phrase, or story…", text: $textQuery)
+                            TextField("Type “open John 3.16”, a phrase, or a story…", text: $textQuery)
                                 .textInputAutocapitalization(.sentences)
                                 .submitLabel(.search)
                                 .focused($textFieldFocused)
@@ -218,14 +219,30 @@ struct ListenView: View {
                     presentMatch(match)
                 }
             }
+            .onChange(of: listener.openedChapter?.chapter) { _, _ in
+                if let target = listener.openedChapter {
+                    voiceChapterTarget = ChapterDestination(book: target.book, chapter: target.chapter)
+                }
+            }
             .sheet(item: $activeMatch) { match in
                 VerseMatchSheet(
                     match: match,
                     alternates: listener.liveMatches.filter { $0.id != match.id },
                     onSelectAlternate: { alt in
                         recordAndSelect(alt)
-                    }
+                    },
+                    initialTranslation: listener.requestedTranslation
                 )
+            }
+            .sheet(item: $voiceChapterTarget) { dest in
+                NavigationStack {
+                    BibleChapterReaderView(book: dest.book, chapter: dest.chapter)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { voiceChapterTarget = nil }
+                            }
+                        }
+                }
             }
         }
     }

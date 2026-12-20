@@ -11,6 +11,8 @@ final class SpeechListeningController: ObservableObject {
     @Published var audioLevel: Float = 0.0
     @Published var liveMatches: [VerseMatch] = []
     @Published var lockedMatch: VerseMatch?
+    @Published var requestedTranslation: BibleAPIService.Translation = .kjv
+    @Published var openedChapter: (book: BibleBook, chapter: Int)?
     @Published var errorMessage: String?
 
     private let library: BibleLibrary
@@ -50,6 +52,8 @@ final class SpeechListeningController: ObservableObject {
         stopListening()
         errorMessage = nil
         lockedMatch = nil
+        openedChapter = nil
+        requestedTranslation = .kjv
         liveMatches = []
         transcript = ""
         isThinkingWithAI = false
@@ -128,7 +132,27 @@ final class SpeechListeningController: ObservableObject {
         guard !trimmed.isEmpty else { return [] }
         stopListening()
         errorMessage = nil
+        openedChapter = nil
+        requestedTranslation = .kjv
         self.transcript = trimmed
+
+        // 1. Check for direct voice/text navigation command ("open John 3.16", "open Psalm 23", "John 3:16 WEB")
+        if let command = VoiceCommandParser.parse(trimmed, library: library) {
+            switch command {
+            case .openVerse(let verse, let translation):
+                self.requestedTranslation = translation
+                let match = VerseMatch(verse: verse, confidence: 1.0, matchedQuery: trimmed)
+                self.liveMatches = [match]
+                self.lockedMatch = match
+                return [match]
+            case .openChapter(let book, let chapter):
+                self.openedChapter = (book, chapter)
+                return []
+            case .outOfRange(let message):
+                self.errorMessage = message
+                return []
+            }
+        }
 
         let matches = library.matcher.match(trimmed, limit: 5, minConfidence: 0.22)
         self.liveMatches = matches
@@ -200,6 +224,24 @@ final class SpeechListeningController: ObservableObject {
         let spoken = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         stopListening()
         guard !spoken.isEmpty else { return }
+
+        // 1. Check for direct voice command ("open John 3.16", "go to Psalm 23", "open John 22.22")
+        if let command = VoiceCommandParser.parse(spoken, library: library) {
+            switch command {
+            case .openVerse(let verse, let translation):
+                self.requestedTranslation = translation
+                let match = VerseMatch(verse: verse, confidence: 1.0, matchedQuery: spoken)
+                self.liveMatches = [match]
+                self.lockedMatch = match
+                return
+            case .openChapter(let book, let chapter):
+                self.openedChapter = (book, chapter)
+                return
+            case .outOfRange(let message):
+                self.errorMessage = message
+                return
+            }
+        }
 
         let isQuestionStyle = Self.looksLikeTopicQuestion(spoken)
 

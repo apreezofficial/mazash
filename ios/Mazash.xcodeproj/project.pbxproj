@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0DFD8EB0A221810325ECBFBB /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */; };
 		0F2582ACCB27E2F34234658B /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 742574E6D01C3F92C8FB3576 /* ListenView.swift */; };
+		221AA7683496F6E42AF56D06 /* VoiceCommandParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42079CF909F7740B5F438836 /* VoiceCommandParser.swift */; };
 		3D1705C4E092892C0DE0DD24 /* VerseMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C99996C12C769C3B2DBAC8D /* VerseMatcher.swift */; };
 		3F9302556AF3183F799F002C /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D70C86D84E7E2A97059CB2B /* SavedView.swift */; };
 		6359A24C3067DCE09B215633 /* VerseCorpus.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2837F2E8E47105CE037880 /* VerseCorpus.swift */; };
@@ -37,6 +38,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		42079CF909F7740B5F438836 /* VoiceCommandParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandParser.swift; sourceTree = "<group>"; };
 		4C99996C12C769C3B2DBAC8D /* VerseMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseMatcher.swift; sourceTree = "<group>"; };
 		5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
 		5E18999195E2043BD602F81C /* MazashTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MazashTheme.swift; sourceTree = "<group>"; };
@@ -127,6 +129,7 @@
 				5D9782FADCC559FDA752A9BF /* SpeechRecognizer.swift */,
 				FE2837F2E8E47105CE037880 /* VerseCorpus.swift */,
 				4C99996C12C769C3B2DBAC8D /* VerseMatcher.swift */,
+				42079CF909F7740B5F438836 /* VoiceCommandParser.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -261,6 +264,7 @@
 				AB1485B51798E00A44AACDAE /* VerseDetailView.swift in Sources */,
 				A8F225D15EFE870BD7C0E11E /* VerseMatchSheet.swift in Sources */,
 				3D1705C4E092892C0DE0DD24 /* VerseMatcher.swift in Sources */,
+				221AA7683496F6E42AF56D06 /* VoiceCommandParser.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

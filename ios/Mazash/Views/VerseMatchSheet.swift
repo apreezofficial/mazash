@@ -9,6 +9,7 @@ struct VerseMatchSheet: View {
     let match: VerseMatch
     let alternates: [VerseMatch]
     let onSelectAlternate: (VerseMatch) -> Void
+    var initialTranslation: BibleAPIService.Translation = .kjv
 
     @State private var copied = false
     @State private var selectedTranslation: BibleAPIService.Translation = .kjv
@@ -184,6 +185,11 @@ struct VerseMatchSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
+                }
+            }
+            .onAppear {
+                if initialTranslation != .kjv && selectedTranslation != initialTranslation {
+                    switchTranslation(to: initialTranslation)
                 }
             }
         }
