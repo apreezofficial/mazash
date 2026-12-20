@@ -5,6 +5,7 @@ import com.mazash.app.data.BibleVerse
 
 sealed class VoiceCommandResult {
     data class OpenVerse(val verse: BibleVerse, val translation: String = "KJV") : VoiceCommandResult()
+    data class OpenPassage(val book: BibleBook, val chapter: Int, val startVerse: Int, val endVerse: Int, val translation: String = "KJV") : VoiceCommandResult()
     data class OpenChapter(val book: BibleBook, val chapter: Int) : VoiceCommandResult()
     data class OutOfRange(val message: String) : VoiceCommandResult()
 }
@@ -21,7 +22,8 @@ object VoiceCommandParser {
         "show me ", "show ", "take me to "
     )
 
-    private val verseRegex = Regex("^([1-3]?\\s*[a-z]+(?:\\s+of\\s+[a-z]+)?)\\s+(\\d+)\\s*[\\.:,\\s]\\s*(\\d+)$")
+    private val rangeRegex = Regex("^([1-3]?\\s*[a-z]+(?:\\s+of\\s+[a-z]+)?)\\s+(\\d+)[\\.:,\\s](\\d+)-(\\d+)$")
+    private val verseRegex = Regex("^([1-3]?\\s*[a-z]+(?:\\s+of\\s+[a-z]+)?)\\s+(\\d+)[\\.:,\\s](\\d+)$")
     private val chapterRegex = Regex("^([1-3]?\\s*[a-z]+(?:\\s+of\\s+[a-z]+)?)\\s+(\\d+)$")
 
     fun parse(input: String, books: List<BibleBook>): VoiceCommandResult? {
@@ -49,9 +51,31 @@ object VoiceCommandParser {
             .replace(Regex("\\bsecond\\b|\\b2nd\\b"), "2")
             .replace(Regex("\\bthird\\b|\\b3rd\\b"), "3")
             .replace(Regex("\\bchapter\\b"), " ")
-            .replace(Regex("\\bverse\\b|\\bverses\\b"), ":")
+            .replace(Regex("\\bverses?\\b"), ":")
+            .replace(Regex("\\b(?:to|through|thru)\\b|[–—]"), "-")
+            .replace(Regex("\\s*([:\\.-])\\s*"), "$1")
             .replace(Regex("\\s+"), " ")
-            .trim()
+            .trim { it in " .?!,;" }
+
+        rangeRegex.matchEntire(working)?.let { m ->
+            val book = findBook(m.groupValues[1], books) ?: return null
+            val chapter = m.groupValues[2].toIntOrNull() ?: return null
+            val startV = m.groupValues[3].toIntOrNull() ?: return null
+            val endV = m.groupValues[4].toIntOrNull() ?: return null
+            if (chapter !in 1..book.chapterCount) {
+                return VoiceCommandResult.OutOfRange("${book.name} only has ${book.chapterCount} chapters.")
+            }
+            val verses = book.versesInChapter(chapter)
+            if (startV !in 1..verses.size) {
+                return VoiceCommandResult.OutOfRange("${book.name} $chapter only has ${verses.size} verses.")
+            }
+            val clampedEnd = endV.coerceIn(startV, verses.size)
+            return if (startV == clampedEnd) {
+                VoiceCommandResult.OpenVerse(verses[startV - 1], translation)
+            } else {
+                VoiceCommandResult.OpenPassage(book, chapter, startV, clampedEnd, translation)
+            }
+        }
 
         verseRegex.matchEntire(working)?.let { m ->
             val book = findBook(m.groupValues[1], books) ?: return null

@@ -64,6 +64,29 @@ struct ChapterDestination: Identifiable, Hashable {
     let chapter: Int
 }
 
+struct PassageDestination: Identifiable, Hashable {
+    var id: String { "\(book.id)-\(chapter)-\(startVerse)-\(endVerse)" }
+    let book: BibleBook
+    let chapter: Int
+    let startVerse: Int
+    let endVerse: Int
+    let translation: BibleAPIService.Translation
+
+    var reference: String {
+        startVerse == endVerse
+            ? "\(book.name) \(chapter):\(startVerse)"
+            : "\(book.name) \(chapter):\(startVerse)-\(endVerse)"
+    }
+
+    var verses: [BibleVerse] {
+        let all = book.verses(inChapter: chapter)
+        guard !all.isEmpty else { return [] }
+        let lo = max(1, min(startVerse, all.count))
+        let hi = max(lo, min(endVerse, all.count))
+        return Array(all[(lo - 1)..<hi])
+    }
+}
+
 struct VerseMatch: Identifiable, Hashable {
     var id: String { verse.id }
     let verse: BibleVerse

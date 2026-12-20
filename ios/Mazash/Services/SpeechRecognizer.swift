@@ -3,6 +3,43 @@ import AVFoundation
 import Speech
 import Combine
 
+enum SpeechAccent: String, CaseIterable, Identifiable {
+    case enGB = "en-GB"
+    case enUS = "en-US"
+    case enZA = "en-ZA"
+    case enAU = "en-AU"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .enGB: return "English (UK / Africa)"
+        case .enUS: return "English (US)"
+        case .enZA: return "English (SA)"
+        case .enAU: return "English (AU)"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .enGB: return "UK/NG"
+        case .enUS: return "US"
+        case .enZA: return "ZA"
+        case .enAU: return "AU"
+        }
+    }
+
+    static var defaultAccent: SpeechAccent {
+        let region = Locale.current.region?.identifier.uppercased() ?? ""
+        switch region {
+        case "US", "CA": return .enUS
+        case "ZA": return .enZA
+        case "AU", "NZ": return .enAU
+        default: return .enGB
+        }
+    }
+}
+
 @MainActor
 final class SpeechListeningController: ObservableObject {
     @Published var isListening = false
@@ -12,32 +49,32 @@ final class SpeechListeningController: ObservableObject {
     @Published var liveMatches: [VerseMatch] = []
     @Published var lockedMatch: VerseMatch?
     @Published var requestedTranslation: BibleAPIService.Translation = .kjv
-    @Published var openedChapter: (book: BibleBook, chapter: Int)?
+    @Published var openedChapter: ChapterDestination?
+    @Published var openedPassage: PassageDestination?
     @Published var errorMessage: String?
+    @Published var accent: SpeechAccent {
+        didSet {
+            UserDefaults.standard.set(accent.rawValue, forKey: "mazash_speech_accent")
+        }
+    }
 
     private let library: BibleLibrary
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
-    private let speechRecognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     private var pauseTimerTask: Task<Void, Never>?
 
-    /// Waits for 1.65s of silence after your last spoken word before locking in.
-    private let pauseDelayMilliseconds: UInt64 = 1_650
-
-    private static let bibleContextualStrings: [String] = [
-        "Genesis", "Exodus", "Leviticus", "Deuteronomy", "Joshua", "Psalms", "Psalm",
-        "Proverbs", "Ecclesiastes", "Isaiah", "Jeremiah", "Ezekiel", "Daniel",
-        "Matthew", "Luke", "John", "Romans", "Corinthians", "Galatians", "Ephesians",
-        "Philippians", "Colossians", "Thessalonians", "Timothy", "Hebrews", "Revelation",
-        "path", "paths", "lamp", "feet", "shepherd", "begotten", "whosoever",
-        "everlasting", "righteousness", "strengtheneth", "strengthens", "tribulation",
-        "salvation", "deliverance", "commandments", "hallelujah", "Christ", "Lord",
-        "Goliath", "Jonah", "Lazarus", "Zacchaeus", "Samaritan", "Pentecost"
-    ]
+    /// Waits for 2.4s of silence after your last spoken word so you can speak comfortably without getting cut off.
+    private let pauseDelayMilliseconds: UInt64 = 2_400
 
     init(library: BibleLibrary = .shared) {
         self.library = library
+        if let saved = UserDefaults.standard.string(forKey: "mazash_speech_accent"),
+           let parsed = SpeechAccent(rawValue: saved) {
+            self.accent = parsed
+        } else {
+            self.accent = SpeechAccent.defaultAccent
+        }
     }
 
     func toggleListening() {
@@ -53,6 +90,7 @@ final class SpeechListeningController: ObservableObject {
         errorMessage = nil
         lockedMatch = nil
         openedChapter = nil
+        openedPassage = nil
         requestedTranslation = .kjv
         liveMatches = []
         transcript = ""
@@ -70,21 +108,30 @@ final class SpeechListeningController: ObservableObject {
             return
         }
 
-        guard let recognizer = speechRecognizer, recognizer.isAvailable else {
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: accent.rawValue))
+            ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+
+        guard let recognizer, recognizer.isAvailable else {
             errorMessage = "Speech recognizer is currently unavailable. You can type your verse or story below."
             return
         }
 
         do {
+            // Use .record + .default (the exact Siri / iOS Dictation microphone path)
+            // instead of .playAndRecord/.spokenAudio, which lowers mic sensitivity.
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+            try session.setCategory(.record, mode: .default, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+
+            // Reset engine cleanly so sample rate / channel format never go stale across sessions
+            audioEngine.stop()
+            audioEngine.reset()
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             request.taskHint = .dictation
-            request.contextualStrings = Self.bibleContextualStrings
-            request.addsPunctuation = false
+            // Use Apple's full Siri-grade cloud model when online (much stronger for global accents)
+            request.requiresOnDeviceRecognition = false
             self.recognitionRequest = request
 
             let inputNode = audioEngine.inputNode
@@ -133,32 +180,17 @@ final class SpeechListeningController: ObservableObject {
         stopListening()
         errorMessage = nil
         openedChapter = nil
+        openedPassage = nil
         requestedTranslation = .kjv
         self.transcript = trimmed
 
-        // 1. Check for direct voice/text navigation command ("open John 3.16", "open Psalm 23", "John 3:16 WEB")
         if let command = VoiceCommandParser.parse(trimmed, library: library) {
-            switch command {
-            case .openVerse(let verse, let translation):
-                self.requestedTranslation = translation
-                let match = VerseMatch(verse: verse, confidence: 1.0, matchedQuery: trimmed)
-                self.liveMatches = [match]
-                self.lockedMatch = match
-                return [match]
-            case .openChapter(let book, let chapter):
-                self.openedChapter = (book, chapter)
-                return []
-            case .outOfRange(let message):
-                self.errorMessage = message
-                return []
-            }
+            return handleCommand(command, rawQuery: trimmed)
         }
 
         let matches = library.matcher.match(trimmed, limit: 5, minConfidence: 0.22)
         self.liveMatches = matches
 
-        // If the query looks like a meta-question ("Bible verse that talks about..."),
-        // route directly to AI semantic reasoning so words like "talk" don't falsely match "talketh".
         let isQuestionStyle = Self.looksLikeTopicQuestion(trimmed)
 
         if !isQuestionStyle, let top = matches.first, top.confidence >= 0.44 {
@@ -166,7 +198,6 @@ final class SpeechListeningController: ObservableObject {
             return matches
         }
 
-        // Think with on-device Apple NaturalLanguage AI about the topic, story, or event
         isThinkingWithAI = true
         let aiResult = await AIVerseReasoner.think(about: trimmed, library: library)
         isThinkingWithAI = false
@@ -197,6 +228,8 @@ final class SpeechListeningController: ObservableObject {
         recognitionTask?.cancel()
         recognitionTask = nil
 
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+
         isListening = false
         audioLevel = 0.0
     }
@@ -225,22 +258,9 @@ final class SpeechListeningController: ObservableObject {
         stopListening()
         guard !spoken.isEmpty else { return }
 
-        // 1. Check for direct voice command ("open John 3.16", "go to Psalm 23", "open John 22.22")
         if let command = VoiceCommandParser.parse(spoken, library: library) {
-            switch command {
-            case .openVerse(let verse, let translation):
-                self.requestedTranslation = translation
-                let match = VerseMatch(verse: verse, confidence: 1.0, matchedQuery: spoken)
-                self.liveMatches = [match]
-                self.lockedMatch = match
-                return
-            case .openChapter(let book, let chapter):
-                self.openedChapter = (book, chapter)
-                return
-            case .outOfRange(let message):
-                self.errorMessage = message
-                return
-            }
+            _ = handleCommand(command, rawQuery: spoken)
+            return
         }
 
         let isQuestionStyle = Self.looksLikeTopicQuestion(spoken)
@@ -263,6 +283,32 @@ final class SpeechListeningController: ObservableObject {
             } else {
                 self.errorMessage = "Couldn't pinpoint that verse yet. Try editing the text below or saying a bit more."
             }
+        }
+    }
+
+    private func handleCommand(_ command: VoiceCommandParser.Result, rawQuery: String) -> [VerseMatch] {
+        switch command {
+        case .openVerse(let verse, let translation):
+            self.requestedTranslation = translation
+            let match = VerseMatch(verse: verse, confidence: 1.0, matchedQuery: rawQuery)
+            self.liveMatches = [match]
+            self.lockedMatch = match
+            return [match]
+        case .openPassage(let book, let chapter, let startVerse, let endVerse, let translation):
+            self.openedPassage = PassageDestination(
+                book: book,
+                chapter: chapter,
+                startVerse: startVerse,
+                endVerse: endVerse,
+                translation: translation
+            )
+            return []
+        case .openChapter(let book, let chapter):
+            self.openedChapter = ChapterDestination(book: book, chapter: chapter)
+            return []
+        case .outOfRange(let message):
+            self.errorMessage = message
+            return []
         }
     }
 

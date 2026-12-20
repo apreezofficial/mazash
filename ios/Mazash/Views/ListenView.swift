@@ -9,6 +9,7 @@ struct ListenView: View {
     @State private var textQuery = ""
     @State private var activeMatch: VerseMatch?
     @State private var voiceChapterTarget: ChapterDestination?
+    @State private var voicePassageTarget: PassageDestination?
     @State private var idlePulse = false
     @FocusState private var textFieldFocused: Bool
 
@@ -87,7 +88,7 @@ struct ListenView: View {
 
                         // Inline text input bar so you can type or tweak a verse anytime
                         HStack(spacing: 10) {
-                            TextField("Type “open John 3.16”, a phrase, or a story…", text: $textQuery)
+                            TextField("Type “John 2:1-22”, a phrase, or a story…", text: $textQuery)
                                 .textInputAutocapitalization(.sentences)
                                 .submitLabel(.search)
                                 .focused($textFieldFocused)
@@ -209,6 +210,26 @@ struct ListenView: View {
             }
             .background(MazashTheme.canvas)
             .navigationTitle("Mazash")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        ForEach(SpeechAccent.allCases) { option in
+                            Button {
+                                listener.accent = option
+                            } label: {
+                                if listener.accent == option {
+                                    Label(option.label, systemImage: "checkmark")
+                                } else {
+                                    Text(option.label)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(listener.accent.shortLabel, systemImage: "globe")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+            }
             .onAppear {
                 withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
                     idlePulse = true
@@ -219,9 +240,14 @@ struct ListenView: View {
                     presentMatch(match)
                 }
             }
-            .onChange(of: listener.openedChapter?.chapter) { _, _ in
-                if let target = listener.openedChapter {
-                    voiceChapterTarget = ChapterDestination(book: target.book, chapter: target.chapter)
+            .onChange(of: listener.openedChapter) { _, target in
+                if let target {
+                    voiceChapterTarget = target
+                }
+            }
+            .onChange(of: listener.openedPassage) { _, target in
+                if let target {
+                    voicePassageTarget = target
                 }
             }
             .sheet(item: $activeMatch) { match in
@@ -233,6 +259,9 @@ struct ListenView: View {
                     },
                     initialTranslation: listener.requestedTranslation
                 )
+            }
+            .sheet(item: $voicePassageTarget) { passage in
+                BiblePassageSheet(passage: passage)
             }
             .sheet(item: $voiceChapterTarget) { dest in
                 NavigationStack {

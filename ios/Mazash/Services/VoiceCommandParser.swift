@@ -1,13 +1,13 @@
 import Foundation
 
-/// Parses spoken or typed Bible navigation commands like:
-/// - "open John 3.16" / "open John 3:16" / "open John 3 16"
-/// - "open John chapter 3 verse 16 WEB"
-/// - "go to Psalm 23" / "read Romans chapter 8"
-/// - "first Corinthians 13 4"
+/// Parses spoken or typed Bible navigation commands including single verses, verse ranges, and chapters:
+/// - "John 2:1-22", "john 2 :1-22..", "open John 2 verse 1 to 22"
+/// - "open John 3.16", "open John 3:16 WEB", "open first Corinthians 13 4"
+/// - "go to Psalm 23", "read Romans chapter 8"
 enum VoiceCommandParser {
     enum Result: Equatable {
         case openVerse(verse: BibleVerse, translation: BibleAPIService.Translation)
+        case openPassage(book: BibleBook, chapter: Int, startVerse: Int, endVerse: Int, translation: BibleAPIService.Translation)
         case openChapter(book: BibleBook, chapter: Int)
         case outOfRange(message: String)
     }
@@ -16,7 +16,9 @@ enum VoiceCommandParser {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !library.books.isEmpty else { return nil }
 
-        var working = trimmed.lowercased()
+        var working = trimmed
+            .lowercased()
+            .trimmingCharacters(in: CharacterSet(charactersIn: " .?!,;\"'"))
 
         // Strip optional leading voice command verbs
         let prefixes = [
@@ -31,7 +33,7 @@ enum VoiceCommandParser {
             }
         }
 
-        // Detect optional trailing translation ("kjv", "web", "bbe", "asv", "king james", etc.)
+        // Detect optional trailing translation ("kjv", "web", "bbe", "asv")
         var requestedTranslation: BibleAPIService.Translation = .kjv
         let translationSuffixes: [(String, BibleAPIService.Translation)] = [
             (" king james version", .kjv), (" king james", .kjv), (" kjv", .kjv),
@@ -47,18 +49,47 @@ enum VoiceCommandParser {
             }
         }
 
-        // Normalize spoken ordinals & separators
+        // Normalize spoken ordinals, range words ("to", "through", "thru", en-dash), and separators
         working = working
             .replacingOccurrences(of: #"\bfirst\b|\b1st\b"#, with: "1", options: .regularExpression)
             .replacingOccurrences(of: #"\bsecond\b|\b2nd\b"#, with: "2", options: .regularExpression)
             .replacingOccurrences(of: #"\bthird\b|\b3rd\b"#, with: "3", options: .regularExpression)
             .replacingOccurrences(of: #"\bchapter\b"#, with: " ", options: .regularExpression)
-            .replacingOccurrences(of: #"\bverse\b|\bverses\b"#, with: ":", options: .regularExpression)
+            .replacingOccurrences(of: #"\bverses?\b"#, with: ":", options: .regularExpression)
+            .replacingOccurrences(of: #"\b(?:to|through|thru)\b|[–—]"#, with: "-", options: .regularExpression)
+            .replacingOccurrences(of: #"\s*([:\.-])\s*"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: " .?!,;"))
 
-        // Pattern 1: Book + Chapter + (. or : or space) + Verse (e.g. "john 22.22", "1 cor 13:4", "psalm 23 1")
-        let versePattern = #"^([1-3]?\s*[a-z]+(?:\s+of\s+[a-z]+)?)\s+(\d+)\s*[\.:,\s]\s*(\d+)$"#
+        // Pattern 1: Verse Range — e.g. "john 2:1-22", "john 2.1-22", "john 2 1-22", "psalm 23:1-6"
+        let rangePattern = #"^([1-3]?\s*[a-z]+(?:\s+of\s+[a-z]+)?)\s+(\d+)[\.:,\s](\d+)-(\d+)$"#
+        if let match = firstMatch(pattern: rangePattern, in: working),
+           let book = findBook(match[1], in: library.books),
+           let chapter = Int(match[2]),
+           let startV = Int(match[3]),
+           let endV = Int(match[4]) {
+            guard chapter >= 1 && chapter <= book.chapterCount else {
+                return .outOfRange(message: "\(book.name) only has \(book.chapterCount) chapter\(book.chapterCount == 1 ? "" : "s").")
+            }
+            let chapterVerses = book.verses(inChapter: chapter)
+            guard startV >= 1 && startV <= chapterVerses.count else {
+                return .outOfRange(message: "\(book.name) \(chapter) only has \(chapterVerses.count) verses.")
+            }
+            let clampedEnd = max(startV, min(endV, chapterVerses.count))
+            if startV == clampedEnd {
+                return .openVerse(verse: chapterVerses[startV - 1], translation: requestedTranslation)
+            }
+            return .openPassage(
+                book: book,
+                chapter: chapter,
+                startVerse: startV,
+                endVerse: clampedEnd,
+                translation: requestedTranslation
+            )
+        }
+
+        // Pattern 2: Single Verse — e.g. "john 3:16", "john 3.16", "1 cor 13 4"
+        let versePattern = #"^([1-3]?\s*[a-z]+(?:\s+of\s+[a-z]+)?)\s+(\d+)[\.:,\s](\d+)$"#
         if let match = firstMatch(pattern: versePattern, in: working),
            let book = findBook(match[1], in: library.books),
            let chapter = Int(match[2]),
@@ -73,7 +104,7 @@ enum VoiceCommandParser {
             return .openVerse(verse: chapterVerses[verseNum - 1], translation: requestedTranslation)
         }
 
-        // Pattern 2: Book + Chapter only (e.g. "psalm 23", "romans 8", "john 3")
+        // Pattern 3: Chapter only — e.g. "psalm 23", "romans 8", "john 2"
         let chapterPattern = #"^([1-3]?\s*[a-z]+(?:\s+of\s+[a-z]+)?)\s+(\d+)$"#
         if let match = firstMatch(pattern: chapterPattern, in: working),
            let book = findBook(match[1], in: library.books),
@@ -107,11 +138,9 @@ enum VoiceCommandParser {
 
         let aliased = bookAliases[cleaned] ?? cleaned
 
-        // Exact match on full name or abbrev
         if let exact = books.first(where: { $0.name.lowercased() == aliased || $0.abbrev.lowercased() == aliased }) {
             return exact
         }
-        // Prefix match (e.g. "philip" -> "Philippians", "psalm" -> "Psalms")
         if aliased.count >= 3,
            let prefix = books.first(where: { $0.name.lowercased().hasPrefix(aliased) }) {
             return prefix

@@ -269,3 +269,182 @@ struct VerseMatchSheet: View {
         try? context.save()
     }
 }
+
+/// Multi-verse passage sheet for range commands like "John 2:1-22" or "Psalm 23:1-6".
+struct BiblePassageSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query(sort: \SermonNote.date, order: .reverse) private var sermonNotes: [SermonNote]
+
+    let passage: PassageDestination
+
+    @State private var selectedTranslation: BibleAPIService.Translation = .kjv
+    @State private var fetchedPassageText: String?
+    @State private var loadingTranslation = false
+    @State private var copied = false
+    @State private var addedToNote = false
+
+    private var plainPassageText: String {
+        if let fetched = fetchedPassageText, selectedTranslation != .kjv {
+            return fetched
+        }
+        return passage.verses.map { "\($0.verse) \($0.text)" }.joined(separator: "\n")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    // Header card
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("\(passage.verses.count) VERSES")
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color.black.opacity(0.28), in: Capsule())
+                            Spacer()
+                            Menu {
+                                ForEach(BibleAPIService.Translation.allCases) { t in
+                                    Button("\(t.label) — \(t.fullName)") {
+                                        switchTranslation(to: t)
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if loadingTranslation {
+                                        ProgressView().tint(.white).scaleEffect(0.7)
+                                    }
+                                    Text(selectedTranslation.label)
+                                    Image(systemName: "chevron.down").font(.caption2)
+                                }
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color.white.opacity(0.18), in: Capsule())
+                            }
+                        }
+
+                        Text(passage.reference)
+                            .font(.largeTitle.bold())
+                        Text("\(passage.book.testament) Testament")
+                            .font(.caption.weight(.semibold))
+                            .opacity(0.85)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(22)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(MazashTheme.gradient(for: abs(passage.book.name.hashValue) % 8), in: RoundedRectangle(cornerRadius: 24))
+
+                    // Action row
+                    HStack(spacing: 10) {
+                        Button {
+                            UIPasteboard.general.string = "\(passage.reference) (\(selectedTranslation.label))\n\(plainPassageText)"
+                            copied = true
+                        } label: {
+                            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+
+                        ShareLink(item: "\(passage.reference) (\(selectedTranslation.label))\n\(plainPassageText)\n— Mazash") {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            addToSermonNote()
+                        } label: {
+                            Label(addedToNote ? "Added" : "Add Note", systemImage: addedToNote ? "checkmark.circle.fill" : "note.text.badge.plus")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 14))
+                                .foregroundStyle(addedToNote ? .green : MazashTheme.accent)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // Verses card
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let fetched = fetchedPassageText, selectedTranslation != .kjv {
+                            Text(fetched)
+                                .font(.body)
+                                .lineSpacing(5)
+                        } else {
+                            ForEach(passage.verses) { v in
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text("\(v.verse)")
+                                        .font(.caption.weight(.bold).monospacedDigit())
+                                        .foregroundStyle(MazashTheme.accent)
+                                        .frame(width: 24, alignment: .trailing)
+                                    Text(v.text)
+                                        .font(.body)
+                                        .lineSpacing(4)
+                                }
+                            }
+                        }
+                    }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(MazashTheme.card, in: RoundedRectangle(cornerRadius: 16))
+                }
+                .padding(20)
+            }
+            .background(MazashTheme.canvas)
+            .navigationTitle(passage.reference)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .onAppear {
+                if passage.translation != .kjv {
+                    switchTranslation(to: passage.translation)
+                }
+            }
+        }
+    }
+
+    private func switchTranslation(to translation: BibleAPIService.Translation) {
+        selectedTranslation = translation
+        if translation == .kjv {
+            fetchedPassageText = nil
+            return
+        }
+        loadingTranslation = true
+        Task {
+            defer { loadingTranslation = false }
+            if let text = try? await BibleAPIService.fetchVerse(reference: passage.reference, translation: translation) {
+                fetchedPassageText = text
+            }
+        }
+    }
+
+    private func addToSermonNote() {
+        let targetNote: SermonNote
+        if let latest = sermonNotes.first, Calendar.current.isDateInToday(latest.date) {
+            targetNote = latest
+        } else {
+            let fresh = SermonNote(
+                title: "Sermon — \(Date.now.formatted(date: .abbreviated, time: .omitted))",
+                date: .now
+            )
+            context.insert(fresh)
+            targetNote = fresh
+        }
+        if !targetNote.attachedVerses.contains(passage.reference) {
+            targetNote.attachedVerses.append(passage.reference)
+        }
+        try? context.save()
+        addedToNote = true
+    }
+}
